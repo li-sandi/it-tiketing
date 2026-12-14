@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CategoryGroupSelector, {
   type CategoryOption,
@@ -14,7 +15,9 @@ import CategoryGroupSelector, {
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
+import ImageDropzone from "@/components/ui/ImageDropzone";
 import { parseAturanKenaikan } from "@/lib/prioritas";
+import { saveRecentTicket } from "@/lib/recent-tickets";
 import {
   formatProcurementEstimate,
   resolveInitialTicketStockState,
@@ -178,6 +181,7 @@ export default function PublicTicketForm({
       const result = (await response.json()) as {
         error?: string;
         token?: string;
+        nomorTiket?: string;
         warnings?: string[];
         kunjungan?: { tanggalLabel: string; itNama: string | null } | null;
       };
@@ -188,7 +192,11 @@ export default function PublicTicketForm({
         console.error("Tiket dibuat dengan peringatan:", result.warnings);
       }
       try {
-        window.localStorage.setItem("public-ticket-access-token", result.token);
+        saveRecentTicket({
+          token: result.token,
+          nomorTiket: result.nomorTiket ?? category.nama,
+          kategori: category.nama,
+        });
       } catch (storageError) {
         console.warn(
           "Token tiket publik tidak dapat disimpan untuk auto-fill:",
@@ -210,6 +218,12 @@ export default function PublicTicketForm({
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
+        <span>Kendala umum seperti VPN, MicroSIP, atau browser lambat?</span>
+        <Link href="/panduan" className="font-semibold underline hover:text-blue-950">
+          Cek Panduan Mandiri
+        </Link>
+      </div>
       <div>
         <label htmlFor="public-name" className="mb-1 block text-sm font-medium">
           Nama
@@ -241,7 +255,7 @@ export default function PublicTicketForm({
       </div>
 
       {singleSite ? (
-        <div className="rounded border bg-gray-50 px-3 py-2 text-sm">
+        <div className="rounded-lg border bg-[var(--surface-muted)] px-3 py-2 text-sm">
           Site aktif: <strong>{singleSite.nama}</strong>
         </div>
       ) : (
@@ -254,9 +268,9 @@ export default function PublicTicketForm({
             value={siteId}
             onChange={(event) => setSiteId(event.target.value)}
             required
-            className="w-full rounded border px-3 py-2"
+            className="w-full rounded-lg border px-3 py-2"
           >
-            <option value="">— pilih site —</option>
+            <option value="">-- pilih site --</option>
             {sites.map((site) => (
               <option key={site.id} value={site.id}>
                 {site.nama}
@@ -409,8 +423,8 @@ export default function PublicTicketForm({
       )}
 
       {ramWarning && (
-        <div className="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm">
-          <p className="font-medium text-yellow-800">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-medium text-amber-950">
             Perangkat {ramWarning.assetName ?? nomorAset} terdeteksi memiliki RAM{" "}
             {ramWarning.ramGb} GB.
           </p>
@@ -427,23 +441,18 @@ export default function PublicTicketForm({
 
       {category?.butuh_foto && (
         <div>
-          <label htmlFor="public-photo" className="mb-1 block text-sm font-medium">
-            Foto / screenshot masalah (wajib, maksimal 5 MB)
-          </label>
-          <input
+          <ImageDropzone
             key={categoryId}
             id="public-photo"
-            type="file"
-            accept={IMAGE_TYPES.join(",")}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            label="Foto / screenshot masalah (wajib, maks 5 MB)"
+            helperText="Klik, seret file, atau tempel screenshot (Ctrl+V)."
+            files={file ? [file] : []}
+            onChange={(nextFiles) => setFile(nextFiles[0] ?? null)}
+            maxFiles={1}
+            maxSizeMB={5}
             required
-            className="w-full text-sm"
+            enableGlobalPaste
           />
-          {file && (
-            <p className="mt-1 text-xs text-gray-600">
-              Terpilih: {file.name} ({(file.size / 1024).toFixed(0)} KB)
-            </p>
-          )}
         </div>
       )}
 
@@ -496,9 +505,9 @@ export default function PublicTicketForm({
       <button
         type="submit"
         disabled={loading || categories.length === 0 || sites.length === 0}
-        className="w-full rounded bg-black py-2 text-white hover:bg-gray-800 disabled:opacity-50"
+        className="min-h-10 w-full rounded-lg bg-[#1d4ed8] py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
       >
-        {loading ? "Mengirim..." : "Kirim Tiket"}
+        {loading ? "Mengirim" : "Kirim Tiket"}
       </button>
     </form>
   );

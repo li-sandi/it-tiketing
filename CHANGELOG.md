@@ -4,6 +4,39 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-01] — Paket 1–4 & Audit UI/UX Corporate Service Desk
+
+### Ditambahkan & Diubah (Added & Changed)
+- **Migrasi Database & Fondasi Backend (M1):**
+  - `supabase/migrations/0032_two_way_comments_notifications_and_fixes.sql` & `supabase/migrations/0033_fix_greatest_and_privileges.sql` (sudah diterapkan ke Supabase live `nfpepubznnrmbrutnywl`) — tabel `ticket_comments` (komentar publik vs catatan internal IT beserta RLS & token publik), kolom `knowledge_articles.is_internal`, tabel `in_app_notifications`, serta perbaikan fungsi `handle_sla_pause` saat tiket `menunggu_pengadaan` kembali ke `baru`.
+  - `lib/in-app-notifications.ts`, `lib/web-push.ts` — helper terpadu notifikasi In-App, Telegram, dan Web Push (VAPID via `web-push`).
+- **Paket 1 — Komunikasi Dua Arah, Antrian Realtime, & Notifikasi In-App:**
+  - `app/api/tiket/[id]/comments/route.ts`, `app/api/tiket/publik/[token]/reply/route.ts`, `app/api/tiket/publik/[token]/route.ts`, `app/api/tiket/remote-credentials/route.ts`, `app/(app)/tiket/[id]/actions.ts` — komentar dua arah (`Balasan Publik` vs `Catatan Internal IT`), dialog alasan saat mengubah status ke `menunggu_user` + notifikasi pelapor, dan pemulihan otomatis status `menunggu_user` → `diproses` (beserta resume timer SLA & notifikasi IT) ketika pelapor membalas atau memperbarui password remote.
+  - `components/tiket/{TicketThread,QueueRealtimeBanner,AttachmentGallery,TicketActions,TicketBoardClient}.tsx` & `app/(app)/antrian/page.tsx` — antrian `/antrian` dengan Realtime Supabase + banner/suara opsional P0, kolom `Sisa SLA` langsung, tombol 1-klik *Ambil*, pemilih Canned Solution / Wiki SOP pada form selesai, serta integrasi `ImageDropzone` (`Ctrl+V` & drag-drop) dan `ImageLightbox` pada alur tiket.
+  - `app/api/notifications/route.ts` & `components/layout/NotificationBell.tsx` — lonceng notifikasi In-App dengan badge belum terbaca & update Realtime.
+- **Paket 2 — Pelacakan Publik, Riwayat Perangkat, & Panduan Mandiri (`/panduan`):**
+  - `lib/recent-tickets.ts`, `components/public/PublicTicketLookup.tsx`, `app/page.tsx` — widget *Cek Status Tiket Publik* & daftar *Tiket Terakhir dari Perangkat Ini* (`localStorage`, hapus satuan/semua) serta tombol *Salin Tautan Pelacakan*.
+  - `components/wiki/{PublicGuidesClient,WikiClient}.tsx`, `app/panduan/page.tsx`, `app/api/wiki/route.ts`, `app/api/wiki/[id]/route.ts` — halaman panduan publik `/panduan` (tanpa login, khusus artikel `published` dengan `!is_internal`), mode Edit Artikel inline pada `/wiki`, toggle visibilitas *Publik / Internal IT*, `ConfirmDialog` hapus artikel, dan `MarkdownSteps`.
+  - `components/tiket/PublicTicketStatus.tsx` & `components/tiket/PublicTicketForm.tsx` — penyelarasan desain Corporate Service Desk penuh (tanpa gaya legacy `bg-yellow-50`/`bg-black` atau emoji dekoratif), balasan dua arah & pembaruan password remote dari `/status/[token]`, serta `ImageDropzone` + `ImageLightbox`.
+- **Paket 3 — Riwayat Servis Aset, Restock Pengadaan, & Grafik Laporan:**
+  - `app/api/aset/[id]/history/route.ts`, `app/api/aset/export/route.ts`, `app/api/aset/[id]/route.ts`, `components/aset/AssetClient.tsx` — drawer *Riwayat Servis* per aset, modal Edit Aset lengkap (`aktif`/`perbaikan`/`nonaktif`), dan tombol Export CSV Aset.
+  - `app/api/stok/restore-tickets/route.ts` & `components/stok/StokClient.tsx` — alur tindak lanjut restock untuk mengembalikan tiket `menunggu_pengadaan` menjadi `baru` + notifikasi IT.
+  - `lib/laporan-metrics.ts`, `lib/laporan.ts`, `components/laporan/{LaporanCharts,PrintReportButton}.tsx`, `app/(app)/laporan/page.tsx` — grafik SVG/CSS kepatuhan SLA per prioritas & workload IT, perbandingan delta periode sebelumnya, dan tombol Cetak / PDF (`@media print`).
+- **Paket 4 — Command Palette, Profil & Web Push VAPID, serta Halaman Sistem:**
+  - `app/api/search/route.ts`, `components/layout/CommandPalette.tsx`, `components/layout/AppShell.tsx`, `app/(app)/layout.tsx` — Command Palette global (`Ctrl+K`/`⌘K`), breadcrumb kontekstual, badge operasional pada sidebar (`Antrian IT`, `Stok Sparepart`), dan 7 ikon SVG terpisah pada menu Administrasi.
+  - `public/sw.js`, `app/api/notifications/subscribe/route.ts`, `app/api/notifications/test/route.ts`, `components/notifications/BrowserNotificationToggle.tsx`, `components/profil/ProfilClient.tsx`, `app/(app)/profil/page.tsx` — pemisahan pengaturan personal ke `/profil` (ganti kata sandi mandiri, integrasi Telegram, dan Web Push Service Worker VAPID) serta `/dashboard` yang fokus pada metrik operasional.
+  - `app/icon.svg`, `app/manifest.ts`, `app/not-found.tsx`, `app/error.tsx`, `app/(app)/error.tsx` — ikon aplikasi, web manifest, serta batas error dan halaman `404` terpadu.
+- **Hardening Tier 5 & Perbaikan Keamanan / Konsistensi:**
+  - `app/api/tiket/publik/[token]/reply/route.ts` — rollback atomik `remote_credentials` + Storage/DB `attachments` + `ticket_comments` pada setiap kegagalan downstream, rate limit `checkEndpointRateLimit`, serta penjagaan status tiket tertutup (`selesai`/`ditutup`) terhadap race condition.
+  - `app/api/notifications/subscribe/route.ts` — eksekusi upsert `push_subscriptions` memakai `createAdminClient()` pasca-verifikasi `supabase.auth.getUser()` agar langganan ulang dan transfer kepemilikan browser bersama tidak terhalang `42501`.
+  - `public/sw.js` — validasi URL relatif ketat (menolak `//evil.example.com` dan `/\...`), penjagaan payload JSON `null`/primitif/array pada event `push`, serta perbandingan `new URL(client.url).origin === self.location.origin` pada `notificationclick`.
+  - `app/api/wiki/[id]/route.ts`, `app/api/search/route.ts`, `app/api/aset/[id]/history/route.ts`, `app/api/aset/lookup/route.ts`, `app/api/tiket/remote-credentials/route.ts`, `app/api/tiket/[id]/approval/route.ts`, & `app/api/stok/restore-tickets/route.ts` — validasi `category_id`/`is_internal`/`grup`/payload kosong serta status `404` saat artikel tidak ditemukan; pembersihan wildcard `_` & `"` pada pencarian serta escaping `%`/`_`/`\` pada `ilike` `nomor_aset` + pemeriksaan error query; penolakan kredensial remote pada tiket tertutup/payload kosong; penjagaan konkurensi `409` pada approval; serta batas maks. 100 ID & respons `409` pada `restore-tickets`.
+  - `lib/laporan-metrics.ts`, `app/api/laporan/export/route.ts`, `lib/image-validation.ts`, `components/ui/{ImageDropzone,ImageLightbox}.tsx`, `components/layout/NotificationBell.tsx`, & `components/notifications/BrowserNotificationToggle.tsx` — label tahun `formatPeriodRange("bulanan")` mengikuti parameter `tahun`, penjagaan `Number.isFinite` agar timestamp tidak valid tidak memicu `NaN`, pembungkusan `try/catch` ekspor CSV laporan, deteksi magic-byte gambar saat `file.type === ""`, penjagaan konkurensi & umpan balik `maxFiles = 1` di `ImageDropzone`, sanitasi `src`/`tautan` & antrian sinkronisasi di `ImageLightbox`/`NotificationBell`, serta `try/catch` pemanggilan `new Notification()` pada browser seluler.
+- **Pengujian (`lib/__tests__/{recent-tickets,laporan,in-app-notifications,web-push,m1-api-fixes,m6-backend-fixes,tier5-adversarial}.test.ts`, `tests/e2e/paket_tier*.test.ts`):**
+  - Total 24 berkas unit test (`115` kasus uji termasuk `lib/__tests__/tier5-adversarial.test.ts`), serta suite E2E F1–F24 dan Tier 5 Adversarial (`tests/e2e/paket_tier1`–`paket_tier5_adversarial.test.ts`).
+
+---
+
 ## [2026-11-26] — Optimasi Performa Navigasi, Cache Components, E2E & Tier-5
 
 ### Ditambahkan & Diubah (Added & Changed)

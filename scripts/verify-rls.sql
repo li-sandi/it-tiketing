@@ -27,7 +27,8 @@ WHERE n.nspname = 'public'
     'categories',
     'sites',
     'settings',
-    'notification_logs'
+    'notification_logs',
+    'push_subscriptions'
   )
 GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity
 ORDER BY c.relname;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { encryptSecret } from "@/lib/crypto";
+import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
 import {
@@ -62,16 +63,8 @@ export async function POST(request: Request) {
     return jsonError("Ukuran permintaan maksimal 11 MB.", 413);
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const forwardedFor = request.headers.get("x-forwarded-for");
   const ip =
@@ -171,6 +164,24 @@ export async function POST(request: Request) {
   }
   if (remoteFileValue && !(remoteFileValue instanceof File)) {
     return jsonError("Lampiran foto remote tidak valid.", 400);
+  }
+
+  let problemImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
+    null;
+  if (file) {
+    problemImageFormat = await validateImageFile(file);
+    if (!problemImageFormat.ok) {
+      return jsonError(problemImageFormat.error, 400);
+    }
+  }
+
+  let remoteImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
+    null;
+  if (remoteFile) {
+    remoteImageFormat = await validateImageFile(remoteFile);
+    if (!remoteImageFormat.ok) {
+      return jsonError(`Foto remote tidak valid: ${remoteImageFormat.error}`, 400);
+    }
   }
 
   let admin: ReturnType<typeof createAdminClient>;
@@ -308,24 +319,6 @@ export async function POST(request: Request) {
     return jsonError("Layanan pengaman form sementara tidak tersedia.", 503);
   }
 
-  let problemImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
-    null;
-  if (file) {
-    problemImageFormat = await validateImageFile(file);
-    if (!problemImageFormat.ok) {
-      return jsonError(problemImageFormat.error, 400);
-    }
-  }
-
-  let remoteImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
-    null;
-  if (remoteFile) {
-    remoteImageFormat = await validateImageFile(remoteFile);
-    if (!remoteImageFormat.ok) {
-      return jsonError(`Foto remote tidak valid: ${remoteImageFormat.error}`, 400);
-    }
-  }
-
   let encryptedAnydeskPass: string | null = null;
   let encryptedUvPass: string | null = null;
   try {
@@ -375,10 +368,11 @@ export async function POST(request: Request) {
   let resolvedAnydeskId = anydeskId;
   let resolvedUvId = uvId;
   if (nomorAset && (!resolvedAnydeskId || !resolvedUvId)) {
+    const escapedAssetNo = nomorAset.replace(/[\\%_]/g, "\\$&");
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")
-      .ilike("nomor_aset", nomorAset)
+      .ilike("nomor_aset", escapedAssetNo)
       .maybeSingle();
     if (!resolvedAnydeskId && registeredAsset?.anydesk_id) {
       resolvedAnydeskId = registeredAsset.anydesk_id;

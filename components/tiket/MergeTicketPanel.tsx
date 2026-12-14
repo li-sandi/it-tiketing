@@ -119,7 +119,7 @@ export default function MergeTicketPanel({
         }}
         className="min-h-9 rounded-lg border bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
       >
-        {busy ? "Menggabungkan..." : `Gabungkan (${selected.length})`}
+        {busy ? "Menggabungkan" : `Gabungkan (${selected.length})`}
       </button>
       {error && (
         <p role="alert" className="text-xs text-red-700">

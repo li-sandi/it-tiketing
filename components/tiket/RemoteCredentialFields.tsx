@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-const MAX_REMOTE_FILE_SIZE = 5 * 1024 * 1024;
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+import ImageDropzone from "@/components/ui/ImageDropzone";
 
 export default function RemoteCredentialFields({
   assetNumber,
@@ -35,7 +33,6 @@ export default function RemoteCredentialFields({
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [showAnydeskPass, setShowAnydeskPass] = useState(false);
   const [showUvPass, setShowUvPass] = useState(false);
-  const [remoteFileError, setRemoteFileError] = useState<string | null>(null);
   const lastLookup = useRef("");
 
   useEffect(() => {
@@ -52,7 +49,7 @@ export default function RemoteCredentialFields({
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       lastLookup.current = asset;
-      setLookupMessage("Mencari ID remote & data aset…");
+      setLookupMessage("Mencari ID remote & data aset");
       try {
         const accessToken = window.localStorage.getItem(
           "public-ticket-access-token",
@@ -216,54 +213,15 @@ export default function RemoteCredentialFields({
       </div>
 
       <div>
-        <label htmlFor="remote-photo" className="mb-1 block text-xs font-medium text-[var(--foreground)]">
-          Foto / Screenshot AnyDesk atau UltraViewer (opsional, maks 5 MB)
-        </label>
-        <input
+        <ImageDropzone
           id="remote-photo"
-          type="file"
-          accept={IMAGE_TYPES.join(",")}
-          onChange={(event) => {
-            const selected = event.target.files?.[0] ?? null;
-            if (!selected) {
-              setRemoteFileError(null);
-              onRemoteFileChange(null);
-              return;
-            }
-            if (!IMAGE_TYPES.includes(selected.type)) {
-              setRemoteFileError("File harus berupa gambar JPEG, PNG, WebP, atau GIF.");
-              onRemoteFileChange(null);
-              return;
-            }
-            if (selected.size === 0 || selected.size > MAX_REMOTE_FILE_SIZE) {
-              setRemoteFileError("Ukuran foto remote maksimal 5 MB.");
-              onRemoteFileChange(null);
-              return;
-            }
-            setRemoteFileError(null);
-            onRemoteFileChange(selected);
-          }}
-          className="w-full rounded-lg border bg-[var(--surface)] px-3 py-2 text-sm"
+          label="Foto / Screenshot AnyDesk atau UltraViewer (opsional, maks 5 MB)"
+          helperText="Klik, seret file, atau tempel screenshot (Ctrl+V). Otomatis terhapus saat tiket selesai."
+          files={remoteFile ? [remoteFile] : []}
+          onChange={(nextFiles) => onRemoteFileChange(nextFiles[0] ?? null)}
+          maxFiles={1}
+          maxSizeMB={5}
         />
-        {remoteFile && (
-          <div className="mt-1.5 flex items-center gap-3 text-xs text-[var(--muted)]">
-            <span>
-              Terpilih: {remoteFile.name} ({(remoteFile.size / 1024).toFixed(0)} KB)
-            </span>
-            <button
-              type="button"
-              onClick={() => onRemoteFileChange(null)}
-              className="font-medium text-blue-700 underline"
-            >
-              Hapus
-            </button>
-          </div>
-        )}
-        {remoteFileError && (
-          <p role="alert" className="mt-1 text-xs text-red-700">
-            {remoteFileError}
-          </p>
-        )}
       </div>
     </fieldset>
   );

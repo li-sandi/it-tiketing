@@ -20,13 +20,13 @@ export default function AdminNavigation() {
   return (
     <nav
       aria-label="Navigasi Admin"
-      className="flex flex-wrap items-center gap-2 border-b bg-white px-4 py-3 sm:px-8"
+      className="flex flex-wrap items-center gap-2 border-b bg-[var(--surface)] px-4 py-3 sm:px-8"
     >
       <Link
         href="/dashboard"
-        className="mr-2 rounded px-3 py-2 font-semibold text-gray-600 hover:bg-gray-100 hover:text-black"
+        className="mr-2 rounded px-3 py-2 font-semibold text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
       >
-        ← Dashboard
+        &larr; Dashboard
       </Link>
       {adminLinks.map(({ href, label }) => {
         const isActive = pathname === href;
@@ -38,7 +38,7 @@ export default function AdminNavigation() {
             className={`rounded px-3 py-2 font-semibold transition-colors ${
               isActive
                 ? "bg-blue-100 text-blue-800"
-                : "text-gray-600 hover:bg-gray-100 hover:text-blue-700"
+                : "text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-blue-700"
             }`}
           >
             {label}

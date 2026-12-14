@@ -83,7 +83,7 @@ export default function StockConsumeButton({
             className="min-h-9 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {loading
-              ? "Memproses..."
+              ? "Memproses"
               : `Ambil 1 ${satuan} & Catat Pemakaian`}
           </button>
         )}

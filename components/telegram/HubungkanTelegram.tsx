@@ -71,7 +71,7 @@ export default function HubungkanTelegram({
       }
 
       if ((data.terhubung ?? 0) > 0) {
-        setMessage("Berhasil terhubung. Memuat ulang...");
+        setMessage("Berhasil terhubung. Memuat ulang");
         router.refresh();
       } else {
         setMessage(
@@ -101,7 +101,7 @@ export default function HubungkanTelegram({
             disabled={loading}
             className="min-h-9 rounded-lg bg-[#1d4ed8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {loading ? "Membuat tautan..." : "1. Buat tautan Telegram"}
+            {loading ? "Membuat tautan" : "1. Buat tautan Telegram"}
           </button>
         ) : (
           <>
@@ -119,7 +119,7 @@ export default function HubungkanTelegram({
               disabled={loading}
               className="min-h-9 rounded-lg border bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-50"
             >
-              {loading ? "Mengecek..." : "2. Cek Koneksi"}
+              {loading ? "Mengecek" : "2. Cek Koneksi"}
             </button>
           </>
         )}

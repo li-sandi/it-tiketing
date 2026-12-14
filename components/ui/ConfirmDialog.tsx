@@ -86,7 +86,7 @@ export default function ConfirmDialog({
                 : "bg-[#1d4ed8] hover:bg-[#1e40af]"
             }`}
           >
-            {busy ? "Memproses..." : confirmLabel}
+            {busy ? "Memproses" : confirmLabel}
           </button>
         </div>
       </div>

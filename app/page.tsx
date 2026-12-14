@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PublicHeader from "@/components/layout/PublicHeader";
+import PublicTicketLookup from "@/components/public/PublicTicketLookup";
 
 const SLA_ROWS = [
   { level: "P0", label: "Kritis / Down", respon: "5 menit", resolusi: "30 menit", tone: "bg-red-700 text-white" },
@@ -40,12 +41,20 @@ export default function Home() {
                 Buat Tiket Gangguan
               </Link>
               <Link
+                href="/panduan"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border bg-[var(--surface)] px-5 py-2.5 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+              >
+                Panduan Mandiri
+              </Link>
+              <Link
                 href="/login"
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border bg-[var(--surface)] px-5 py-2.5 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
               >
                 Masuk Akun Staf
               </Link>
             </div>
+
+            <PublicTicketLookup />
 
             <p className="text-sm text-[var(--muted)]">
               Pelapor tanpa akun langsung menerima tautan pelacakan privat begitu tiket dikirim.
@@ -144,6 +153,9 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--muted)] sm:px-6 lg:px-8">
           <span>IT Ticketing System · Debito Jogja</span>
           <div className="flex items-center gap-4">
+            <Link href="/panduan" className="hover:text-[var(--foreground)] hover:underline">
+              Panduan Mandiri
+            </Link>
             <Link href="/lapor" className="hover:text-[var(--foreground)] hover:underline">
               Form Publik
             </Link>

@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { logAdminAction } from "@/lib/admin-audit";
 import { getAdminUser } from "@/lib/admin-auth";
+import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ALLOWED_KEYS = new Set([
@@ -39,16 +40,8 @@ export async function PATCH(request: Request) {
   const adminUser = await getAdminUser();
   if (!adminUser) return jsonError("Akses admin diperlukan.", 403);
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   let payload: unknown;
   try {

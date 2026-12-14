@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkSameOrigin } from "@/lib/csrf";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { sanitizeRemoteLookupResult } from "@/lib/remote-id-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,16 +20,8 @@ function getClientIp(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const rateLimit = await checkEndpointRateLimit({
     ip: getClientIp(request),
@@ -77,10 +70,11 @@ export async function POST(request: Request) {
     );
     return jsonError("Gagal mencari ID remote untuk aset.", 500);
   }
+  const escapedAssetNo = assetNumber.replace(/[\\%_]/g, "\\$&");
   const { data: assetRecord } = await admin
     .from("assets")
     .select("nama_perangkat, ram_gb, anydesk_id, uv_id")
-    .ilike("nomor_aset", assetNumber)
+    .ilike("nomor_aset", escapedAssetNo)
     .maybeSingle();
 
   let ticketIds: string[] = [];

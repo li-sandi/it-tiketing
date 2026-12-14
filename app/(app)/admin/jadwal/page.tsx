@@ -75,40 +75,40 @@ async function AdminJadwalContent() {
   return (
     <>
       {!flags.sleman_routing_enabled && (
-        <p className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
           Routing kunjungan saat ini <strong>dinonaktifkan</strong> karena
           sistem fokus pada 1 site (Debito Jogja). Anda dapat mengaktifkannya di{" "}
-          <strong>Admin → Pengaturan</strong> bila site tambahan mulai beroperasi.
+          <strong>Admin &gt; Pengaturan</strong> bila site tambahan mulai beroperasi.
         </p>
       )}
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-[var(--muted)]">
         Jadwal Selasa dan Kamis dibuat bergantian per minggu untuk 8 minggu
         berdasarkan daftar petugas IT aktif.
       </p>
       <GenerateJadwalClient itStaff={itStaff} sites={remoteSites} />
 
-      <div className="overflow-hidden rounded border bg-white">
+      <div className="overflow-hidden rounded-xl border bg-[var(--surface)] shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b bg-gray-100">
+            <thead className="border-b bg-[var(--surface-muted)] text-xs uppercase text-[var(--muted)]">
               <tr>
-                <th className="px-4 py-3">Tanggal</th>
-                <th className="px-4 py-3">Hari</th>
-                <th className="px-4 py-3">Petugas</th>
+                <th className="px-4 py-3 font-medium">Tanggal</th>
+                <th className="px-4 py-3 font-medium">Hari</th>
+                <th className="px-4 py-3 font-medium">Petugas</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {jadwal.map((item) => {
                 const date = toUtcDate(item.tanggal);
                 return (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="hover:bg-[var(--surface-muted)]">
                     <td className="px-4 py-3">
                       {DATE_FORMATTER.format(date)}
                     </td>
                     <td className="px-4 py-3">
                       {WEEKDAY_FORMATTER.format(date)}
                     </td>
-                    <td className="px-4 py-3 font-medium">
+                    <td className="px-4 py-3 font-medium text-[var(--foreground)]">
                       {namaPetugas.get(item.it_id) ?? "Petugas tidak ditemukan"}
                     </td>
                   </tr>
@@ -118,7 +118,7 @@ async function AdminJadwalContent() {
                 <tr>
                   <td
                     colSpan={3}
-                    className="px-4 py-8 text-center text-gray-600"
+                    className="px-4 py-8 text-center text-[var(--muted)]"
                   >
                     Belum ada jadwal kunjungan mendatang.
                   </td>

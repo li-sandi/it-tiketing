@@ -33,3 +33,5 @@ Jalankan berurutan di Supabase SQL Editor atau menggunakan `node scripts/run-mig
 29. `migrations/0029_harden_stock_rpc_permissions.sql` — pencabutan izin `anon`/`PUBLIC` dan penegasan guard `service_role`/`authenticated` pada RPC stok & trigger log
 30. `migrations/0030_seed_initial_wiki_sop.sql` — seed 10 artikel Wiki & SOP awal berdasarkan Daily Ticket Report Debito Jogja (`status = 'published'`)
 31. `migrations/0031_admin_audit_logs.sql` — tabel `admin_audit_logs`, indeks, dan kebijakan RLS baca khusus `admin` untuk mencatat perubahan pengaturan sistem
+32. `migrations/0032_two_way_comments_notifications_and_fixes.sql` — tabel `ticket_comments` & kebijakan RLS/publik, kolom `knowledge_articles.is_internal`, tabel `in_app_notifications`, serta pembaruan trigger SLA saat `menunggu_pengadaan` kembali ke `baru`
+33. `migrations/0033_fix_greatest_and_privileges.sql` — perbaikan penggunaan `GREATEST` dan penyesuaian hak akses RPC/tabel terkait komentar & notifikasi

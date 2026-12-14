@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { encryptSecret } from "@/lib/crypto";
+import { checkSameOrigin } from "@/lib/csrf";
+import {
+  dispatchUserNotification,
+  dispatchUsersNotification,
+} from "@/lib/in-app-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,16 +20,8 @@ function jsonError(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const supabase = await createClient();
   const {
@@ -65,21 +63,33 @@ export async function POST(request: Request) {
 
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
-    .select("id, nomor_aset")
+    .select("id, nomor_tiket, nomor_aset, status, it_id")
     .eq("id", ticketId)
     .eq("pembuat_id", user.id)
     .maybeSingle();
   if (ticketError) return jsonError("Gagal memverifikasi tiket.", 500);
   if (!ticket) return jsonError("Tiket tidak ditemukan.", 404);
+  if (ticket.status === "selesai" || ticket.status === "ditutup") {
+    return jsonError(
+      "Tiket sudah selesai atau ditutup dan kredensial remote tidak dapat diperbarui.",
+      400,
+    );
+  }
 
   let resolvedAnydeskId = anydeskId;
   let resolvedUvId = uvId;
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return jsonError("Konfigurasi server tidak tersedia.", 500);
+  }
   if (ticket.nomor_aset && (!resolvedAnydeskId || !resolvedUvId)) {
+    const escapedAssetNo = ticket.nomor_aset.replace(/[\\%_]/g, "\\$&");
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")
-      .ilike("nomor_aset", ticket.nomor_aset)
+      .ilike("nomor_aset", escapedAssetNo)
       .maybeSingle();
     if (!resolvedAnydeskId && registeredAsset?.anydesk_id) {
       resolvedAnydeskId = registeredAsset.anydesk_id;
@@ -126,7 +136,10 @@ export async function POST(request: Request) {
   ];
 
   if (!rows.length) {
-    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    return jsonError(
+      "Minimal satu ID atau password remote wajib diisi.",
+      400,
+    );
   }
 
   const { error: insertError } = await admin.from("remote_credentials").insert(rows);
@@ -135,5 +148,89 @@ export async function POST(request: Request) {
     return jsonError("Gagal menyimpan kredensial remote.", 500);
   }
 
-  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  let resumedToDiproses = false;
+  if (ticket.status === "menunggu_user" && (encAnydesk || encUv)) {
+    const { data: updated } = await admin
+      .from("tickets")
+      .update({ status: "diproses" })
+      .eq("id", ticketId)
+      .eq("status", "menunggu_user")
+      .select("id")
+      .maybeSingle();
+
+    if (updated) {
+      resumedToDiproses = true;
+      await admin.from("ticket_comments").insert({
+        ticket_id: ticketId,
+        aktor_id: user.id,
+        penulis_nama: user.email ?? "Pelapor",
+        penulis_peran: "user",
+        is_internal: false,
+        isi: "Kredensial remote (AnyDesk/UltraViewer) telah diperbarui oleh pelapor.",
+      });
+      await admin.from("ticket_events").insert([
+        {
+          ticket_id: ticketId,
+          aktor_id: user.id,
+          jenis: "komentar",
+          dari: "publik",
+          ke: "Kredensial remote diperbarui",
+        },
+        {
+          ticket_id: ticketId,
+          aktor_id: user.id,
+          jenis: "status",
+          dari: "menunggu_user",
+          ke: "diproses",
+        },
+      ]);
+
+      if (ticket.it_id) {
+        const { data: assignee } = await admin
+          .from("users")
+          .select("id, telegram_id")
+          .eq("id", ticket.it_id)
+          .maybeSingle();
+        if (assignee) {
+          await dispatchUserNotification({
+            userId: assignee.id,
+            ticketId,
+            jenis: "ticket_resumed",
+            judul: `Password remote diperbarui (${ticket.nomor_tiket})`,
+            pesan: `Pelapor memperbarui akses remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
+            tautan: `/tiket/${ticketId}`,
+            telegramId: assignee.telegram_id,
+          });
+        }
+      } else {
+        const { data: itUsers } = await admin
+          .from("users")
+          .select("id, telegram_id")
+          .eq("peran", "it");
+        if (itUsers && itUsers.length > 0) {
+          await dispatchUsersNotification(
+            itUsers.map((itUser) => ({
+              userId: itUser.id,
+              ticketId,
+              jenis: "ticket_resumed",
+              judul: `Password remote diperbarui (${ticket.nomor_tiket})`,
+              pesan: `Pelapor memperbarui akses remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
+              tautan: `/tiket/${ticketId}`,
+              telegramId: itUser.telegram_id,
+            })),
+          );
+        }
+      }
+
+      revalidatePath(`/tiket/${ticketId}`);
+      revalidatePath("/antrian");
+      revalidatePath("/tiket");
+      revalidatePath("/dashboard");
+    }
+  }
+
+  return NextResponse.json(
+    { ok: true, resumedToDiproses },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

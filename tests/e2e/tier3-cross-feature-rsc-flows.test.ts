@@ -54,7 +54,7 @@ describe("Tier 3: Cross-Feature RSC Flows, Partial Prefetching & Proxy Bypass", 
       expect(resolved.xNextjsPrerender).toMatch(/^1(?:\s*,\s*1)*$/);
     });
 
-    for (const staticRoute of ["/", "/login", "/lapor"] as const) {
+    for (const staticRoute of ["/", "/login", "/lapor", "/panduan"] as const) {
       it(`GET ${staticRoute} serves prerendered RSC prefetch & /_tree segment within ${WARM_RSC_LATENCY_BUDGET_MS}ms`, async () => {
         const warmup = await fetchRsc(server.baseUrl, staticRoute, {
           prefetch: true,
@@ -130,6 +130,7 @@ describe("Tier 3: Cross-Feature RSC Flows, Partial Prefetching & Proxy Bypass", 
       "/",
       "/lapor",
       "/login",
+      "/panduan",
       `/status/${NONEXISTENT_UUID}`,
     ]) {
       it(`GET ${publicRoute} without cookies emits zero sb-* session Set-Cookie headers`, async () => {
@@ -180,12 +181,13 @@ describe("Tier 3: Cross-Feature RSC Flows, Partial Prefetching & Proxy Bypass", 
   });
 
   describe("Multi-Route Sequential RSC Traversal Chains", () => {
-    it("traverses public navigation chain (/ -> /lapor -> /login -> /status/[uuid] -> /) sequentially within latency budget", async () => {
+    it("traverses public navigation chain (/ -> /panduan -> /lapor -> /login -> /status/[uuid] -> /) sequentially within latency budget", async () => {
       const hops: Array<{
         path: string;
         options: { prefetch: boolean; segmentPrefetch?: string };
       }> = [
         { path: "/", options: { prefetch: true } },
+        { path: "/panduan", options: { prefetch: true } },
         { path: "/lapor", options: { prefetch: true } },
         { path: "/login", options: { prefetch: true } },
         {
@@ -213,7 +215,7 @@ describe("Tier 3: Cross-Feature RSC Flows, Partial Prefetching & Proxy Bypass", 
       }
     });
 
-    it("executes PPR /_tree segment prefetch (200) and RSC Flight navigation (redirect to /login) across all 16 protected routes", async () => {
+    it("executes PPR /_tree segment prefetch (200) and RSC Flight navigation (redirect to /login) across all 17 protected routes", async () => {
       for (const route of PROTECTED_ROUTES) {
         const treeRes = await fetchRsc(server.baseUrl, route.samplePath, {
           prefetch: true,

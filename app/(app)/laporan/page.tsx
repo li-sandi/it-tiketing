@@ -3,6 +3,8 @@ import Form from "next/form";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import LaporanLoading from "@/app/(app)/laporan/loading";
+import LaporanCharts from "@/components/laporan/LaporanCharts";
+import PrintReportButton from "@/components/laporan/PrintReportButton";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { loadReportData } from "@/lib/laporan";
 import {
@@ -41,21 +43,34 @@ async function LaporanContent({
 
   return (
     <>
+      <div className="hidden border-b pb-3 print:block">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          IT Service Desk · Debito Jogja
+        </p>
+        <h1 className="text-xl font-bold text-slate-900">
+          Laporan Layanan &amp; Beban Kerja IT ({report.rangeLabel})
+        </h1>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[var(--muted)]">
-          Periode laporan: {report.rangeLabel}
+          Periode laporan: {report.rangeLabel} (dibandingkan dengan{" "}
+          {report.previousComparison.previousRangeLabel})
         </p>
-        <a
-          href={exportHref}
-          className="inline-flex min-h-9 items-center rounded-lg border bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
-        >
-          Unduh CSV
-        </a>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <PrintReportButton />
+          <a
+            href={exportHref}
+            className="inline-flex min-h-9 items-center rounded-lg border bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+          >
+            Unduh CSV
+          </a>
+        </div>
       </div>
 
       <Form
         action="/laporan"
-        className="flex flex-wrap items-end gap-3 rounded-xl border bg-[var(--surface)] p-4 text-sm shadow-xs"
+        className="flex flex-wrap items-end gap-3 rounded-xl border bg-[var(--surface)] p-4 text-sm shadow-xs print:hidden"
       >
         <div>
           <label htmlFor="periode" className="mb-1 block text-xs font-medium text-[var(--muted)]">
@@ -121,11 +136,21 @@ async function LaporanContent({
             Aktif {report.summary.tiketAktif} · Selesai{" "}
             {report.summary.tiketSelesai}
           </p>
+          <p className="mt-1 text-[11px] tabular-nums text-[var(--secondary)]">
+            {report.previousComparison.totalDeltaPercent !== null
+              ? `${report.previousComparison.totalDeltaPercent > 0 ? "+" : ""}${report.previousComparison.totalDeltaPercent}% vs ${report.previousComparison.previousRangeLabel} (${report.previousComparison.previousTotalTiket})`
+              : `Periode sebelumnya: ${report.previousComparison.previousTotalTiket} tiket`}
+          </p>
         </div>
         <div className="rounded-xl border bg-[var(--surface)] p-4 shadow-xs">
           <p className="text-xs font-medium text-[var(--muted)]">Kepatuhan SLA</p>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--foreground)]">
-            {report.summary.slaPatuhPersen ?? "-"}%
+            {report.summary.slaPatuhPersen != null ? `${report.summary.slaPatuhPersen}%` : "-"}
+          </p>
+          <p className="mt-1 text-[11px] tabular-nums text-[var(--secondary)]">
+            {report.previousComparison.slaDeltaPoints !== null
+              ? `${report.previousComparison.slaDeltaPoints > 0 ? "+" : ""}${report.previousComparison.slaDeltaPoints} poin vs ${report.previousComparison.previousRangeLabel}`
+              : "Belum ada pembanding SLA periode lalu"}
           </p>
         </div>
         <div className="rounded-xl border bg-[var(--surface)] p-4 shadow-xs">
@@ -207,6 +232,15 @@ async function LaporanContent({
           </table>
         </div>
       </section>
+
+      <LaporanCharts
+        byGroup={report.byGroup}
+        slaByPriority={report.slaByPriority}
+        totalTiket={report.summary.totalTiket}
+        currentRangeLabel={report.rangeLabel}
+        slaPatuhPersen={report.summary.slaPatuhPersen}
+        previousComparison={report.previousComparison}
+      />
 
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">

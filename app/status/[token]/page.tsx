@@ -91,6 +91,7 @@ async function PublicTicketStatusLoader({
     { data: events, error: eventsError },
     { data: attachments, error: attachmentError },
     { data: it, error: itError },
+    { data: comments, error: commentsError },
   ] = await Promise.all([
     getCategoryById(ticket.category_id).catch((err) => {
       console.error("Gagal memuat kategori tiket publik:", err);
@@ -118,9 +119,16 @@ async function PublicTicketStatusLoader({
     ticket.it_id
       ? admin.from("users").select("nama").eq("id", ticket.it_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    admin
+      .from("ticket_comments")
+      .select("id, penulis_nama, penulis_peran, isi, dibuat_pada")
+      .eq("ticket_id", ticket.id)
+      .eq("is_internal", false)
+      .order("dibuat_pada", { ascending: true })
+      .limit(100),
   ]);
 
-  const relatedError = eventsError ?? attachmentError ?? itError;
+  const relatedError = eventsError ?? attachmentError ?? itError ?? commentsError;
   if (relatedError) {
     console.error("Gagal memuat detail tiket publik:", relatedError.message);
     return (
@@ -212,6 +220,7 @@ async function PublicTicketStatusLoader({
           ? "Pelapor"
           : "Sistem",
     })),
+    comments: comments ?? [],
     attachments: attachmentsWithUrl,
   };
 

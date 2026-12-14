@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkSameOrigin } from "@/lib/csrf";
 import { getFeatureFlags } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -11,16 +12,8 @@ function jsonError(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const flags = await getFeatureFlags();
   if (!flags.ai_self_check_enabled) {

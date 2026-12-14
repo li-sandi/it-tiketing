@@ -142,7 +142,7 @@ export default function GenerateJadwalClient({
         disabled={loading || selectedStaff.length < 2 || !siteId}
         className="min-h-10 rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
       >
-        {loading ? "Memproses..." : "Generate 8 Minggu ke Depan"}
+        {loading ? "Memproses" : "Generate 8 Minggu ke Depan"}
       </button>
 
       {pesan && (

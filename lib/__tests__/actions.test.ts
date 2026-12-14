@@ -5,12 +5,18 @@ const {
   requireAuthUserMock,
   notifTiketSelesaiMock,
   purgeRemoteScreenshotsMock,
+  dispatchUserNotificationMock,
+  createAdminClientMock,
 } = vi.hoisted(() => ({
   revalidatePathMock: vi.fn(),
   requireAuthUserMock: vi.fn(),
   notifTiketSelesaiMock: vi.fn(),
   purgeRemoteScreenshotsMock: vi.fn(),
+  dispatchUserNotificationMock: vi.fn(),
+  createAdminClientMock: vi.fn(),
 }));
+
+vi.mock("server-only", () => ({}));
 
 vi.mock("next/cache", () => ({
   revalidatePath: revalidatePathMock,
@@ -26,6 +32,14 @@ vi.mock("@/lib/notifikasi", () => ({
 
 vi.mock("@/lib/remote-cleanup", () => ({
   purgeRemoteScreenshots: purgeRemoteScreenshotsMock,
+}));
+
+vi.mock("@/lib/in-app-notifications", () => ({
+  dispatchUserNotification: dispatchUserNotificationMock,
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: createAdminClientMock,
 }));
 
 import {

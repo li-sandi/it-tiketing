@@ -20,10 +20,14 @@ function normalizeLightboxIndex(initialIndex: number, length: number): number {
   return Math.min(Math.max(0, Math.floor(initialIndex)), length - 1);
 }
 
-function getSafeLightboxHref(rawUrl: string): string | null {
+export function getSafeLightboxHref(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+  if (
+    trimmed.startsWith("/") &&
+    !trimmed.startsWith("//") &&
+    !trimmed.startsWith("/\\")
+  ) {
     return trimmed;
   }
   try {
@@ -192,25 +196,35 @@ function LightboxDialog({
           </button>
         )}
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={current.url}
-          alt={current.alt || "Pratinjau lampiran"}
-          onClick={(e) => {
-            e.stopPropagation();
-            setZoomed((prev) => !prev);
-          }}
-          className={`rounded-lg border border-slate-700 bg-slate-900 object-contain shadow-2xl transition-transform duration-150 ${
-            zoomed
-              ? "max-h-none max-w-none cursor-zoom-out"
-              : "max-h-[76vh] max-w-[90vw] cursor-zoom-in"
-          }`}
-          style={
-            zoomed
-              ? { transform: "scale(1.75)", transformOrigin: "top left" }
-              : undefined
-          }
-        />
+        {safeExternalHref ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={safeExternalHref}
+            alt={current.alt || "Pratinjau lampiran"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setZoomed((prev) => !prev);
+            }}
+            className={`rounded-lg border border-slate-700 bg-slate-900 object-contain shadow-2xl transition-transform duration-150 ${
+              zoomed
+                ? "max-h-none max-w-none cursor-zoom-out"
+                : "max-h-[76vh] max-w-[90vw] cursor-zoom-in"
+            }`}
+            style={
+              zoomed
+                ? { transform: "scale(1.75)", transformOrigin: "top left" }
+                : undefined
+            }
+          />
+        ) : (
+          <div
+            role="alert"
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-xl border border-red-400/50 bg-slate-900 px-5 py-4 text-sm text-red-200"
+          >
+            URL gambar tidak valid atau tidak diizinkan untuk ditampilkan.
+          </div>
+        )}
 
         {hasMultiple && (
           <button
@@ -244,30 +258,39 @@ function LightboxDialog({
           className="flex items-center justify-center gap-2 overflow-x-auto border-t border-slate-800 bg-slate-900/95 px-4 py-2.5"
           onClick={(e) => e.stopPropagation()}
         >
-          {images.map((img, idx) => (
-            <button
-              key={`${img.url}-${idx}`}
-              type="button"
-              aria-label={`Pilih gambar ${idx + 1}`}
-              aria-current={idx === index}
-              onClick={() => {
-                setZoomed(false);
-                setIndex(idx);
-              }}
-              className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 ${
-                idx === index
-                  ? "border-[#3b82f6]"
-                  : "border-slate-700 opacity-70 hover:opacity-100"
-              }`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={img.url}
-                alt={img.alt || `Thumbnail ${idx + 1}`}
-                className="h-full w-full object-cover"
-              />
-            </button>
-          ))}
+          {images.map((img, idx) => {
+            const safeThumbSrc = getSafeLightboxHref(img.url);
+            return (
+              <button
+                key={`${img.url}-${idx}`}
+                type="button"
+                aria-label={`Pilih gambar ${idx + 1}`}
+                aria-current={idx === index}
+                onClick={() => {
+                  setZoomed(false);
+                  setIndex(idx);
+                }}
+                className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 ${
+                  idx === index
+                    ? "border-[#3b82f6]"
+                    : "border-slate-700 opacity-70 hover:opacity-100"
+                }`}
+              >
+                {safeThumbSrc ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={safeThumbSrc}
+                    alt={img.alt || `Thumbnail ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-slate-800 text-[10px] font-medium text-slate-300">
+                    N/A
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

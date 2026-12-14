@@ -77,8 +77,8 @@ export default function UserRatingForm({
             onClick={() => setRating(star)}
             className={`text-3xl transition-colors disabled:opacity-50 ${
               rating >= star
-                ? "text-amber-400"
-                : "text-slate-300 hover:text-amber-300"
+                ? "text-amber-700"
+                : "text-slate-500 hover:text-amber-700"
             }`}
           >
             ★
@@ -102,7 +102,7 @@ export default function UserRatingForm({
         disabled={pending}
         className="min-h-10 rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
       >
-        {pending ? "Menutup..." : "Tutup Tiket & Kirim Rating"}
+        {pending ? "Menutup" : "Tutup Tiket & Kirim Rating"}
       </button>
     </form>
   );

@@ -55,6 +55,7 @@ export async function GET(
     { data: events, error: eventsError },
     { data: attachments, error: attachmentError },
     itResult,
+    { data: comments, error: commentsError },
   ] = await Promise.all([
     admin
       .from("categories")
@@ -80,11 +81,18 @@ export async function GET(
     ticket.it_id
       ? admin.from("users").select("nama").eq("id", ticket.it_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    admin
+      .from("ticket_comments")
+      .select("id, penulis_nama, penulis_peran, isi, dibuat_pada")
+      .eq("ticket_id", ticket.id)
+      .eq("is_internal", false)
+      .order("dibuat_pada", { ascending: true })
+      .limit(100),
   ]);
 
   const { data: it, error: itError } = itResult;
   const relatedError =
-    categoryError ?? siteError ?? eventsError ?? attachmentError ?? itError;
+    categoryError ?? siteError ?? eventsError ?? attachmentError ?? itError ?? commentsError;
   if (relatedError) {
     console.error("Gagal memuat detail tiket publik:", relatedError.message);
     return NextResponse.json(
@@ -163,6 +171,7 @@ export async function GET(
             ? "Pelapor"
             : "Sistem",
       })),
+      comments: comments ?? [],
       attachments: attachmentsWithUrl,
     },
     { headers: PRIVATE_HEADERS },

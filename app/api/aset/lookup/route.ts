@@ -11,6 +11,10 @@ function getClientIp(request: Request) {
   return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+function escapeIlikePattern(raw: string) {
+  return raw.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function GET(request: Request) {
   const supabase = await createClient();
   const {
@@ -61,7 +65,7 @@ export async function GET(request: Request) {
   const { data } = await admin
     .from("assets")
     .select("id, nomor_aset, nama_perangkat, tipe, ram_gb, status")
-    .ilike("nomor_aset", nomorAset)
+    .ilike("nomor_aset", escapeIlikePattern(nomorAset))
     .maybeSingle();
 
   if (!data) return NextResponse.json({ found: false }, { headers: PRIVATE_HEADERS });

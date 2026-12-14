@@ -1,8 +1,10 @@
 import "server-only";
 
 import {
+  computeSlaByPriority,
   computeWorkloadMetrics,
   formatPeriodRange,
+  getPreviousPeriodRange,
   type ReportPeriod,
   type ReportTicketRow,
 } from "@/lib/laporan-metrics";
@@ -14,10 +16,12 @@ export async function loadReportData(params: {
   kuartal: number;
 }) {
   const range = formatPeriodRange(params);
+  const prevRange = getPreviousPeriodRange(params);
   const admin = createAdminClient();
 
   const [
     { data: tickets, error: ticketsError },
+    { data: prevTickets },
     { data: staff, error: staffError },
     { data: categories, error: catError },
   ] = await Promise.all([
@@ -29,6 +33,13 @@ export async function loadReportData(params: {
       .gte("dibuat_pada", range.start.toISOString())
       .lt("dibuat_pada", range.end.toISOString())
       .order("dibuat_pada", { ascending: false }),
+    admin
+      .from("tickets")
+      .select(
+        "id, nomor_tiket, prioritas, status, it_id, category_id, poin_kesulitan, rating, dibuat_pada, diproses_pada, selesai_pada, sla_respon_batas, sla_resolusi_batas",
+      )
+      .gte("dibuat_pada", prevRange.start.toISOString())
+      .lt("dibuat_pada", prevRange.end.toISOString()),
     admin
       .from("users")
       .select("id, nama")
@@ -44,7 +55,10 @@ export async function loadReportData(params: {
   if (catError) throw new Error(`Gagal memuat data kategori: ${catError.message}`);
 
   const rows = (tickets ?? []) as ReportTicketRow[];
+  const prevRows = (prevTickets ?? []) as ReportTicketRow[];
   const metrics = computeWorkloadMetrics(rows, staff ?? []);
+  const prevMetrics = computeWorkloadMetrics(prevRows, []);
+  const slaByPriority = computeSlaByPriority(rows);
   const categoryMap = new Map(
     (categories ?? []).map((c) => [c.id, { nama: c.nama, grup: c.grup ?? "Lainnya" }]),
   );
@@ -71,12 +85,31 @@ export async function loadReportData(params: {
     byCategory.set(row.category_id, current);
   }
 
+  const prevTotal = prevMetrics.summary.totalTiket;
+  const totalDeltaPercent =
+    prevTotal > 0
+      ? Math.round(((metrics.summary.totalTiket - prevTotal) / prevTotal) * 100)
+      : null;
+  const slaDeltaPoints =
+    metrics.summary.slaPatuhPersen !== null &&
+    prevMetrics.summary.slaPatuhPersen !== null
+      ? metrics.summary.slaPatuhPersen - prevMetrics.summary.slaPatuhPersen
+      : null;
+
   return {
     rangeLabel: range.label,
     startIso: range.start.toISOString(),
     endIso: range.end.toISOString(),
     tickets: rows,
     ...metrics,
+    slaByPriority,
+    previousComparison: {
+      previousRangeLabel: prevRange.label,
+      previousTotalTiket: prevTotal,
+      totalDeltaPercent,
+      previousSlaPatuhPersen: prevMetrics.summary.slaPatuhPersen,
+      slaDeltaPoints,
+    },
     byPriority: Array.from(byPriority.entries()).map(([prioritas, jumlah]) => ({
       prioritas,
       jumlah,

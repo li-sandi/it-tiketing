@@ -50,7 +50,19 @@ export async function GET(request: Request) {
   );
   const kuartal = normalizeReportQuarter(params.get("kuartal"));
 
-  const report = await loadReportData({ periode, tahun, kuartal });
+  let report: Awaited<ReturnType<typeof loadReportData>>;
+  try {
+    report = await loadReportData({ periode, tahun, kuartal });
+  } catch (err) {
+    console.error(
+      "Gagal memuat data ekspor laporan:",
+      err instanceof Error ? err.message : err,
+    );
+    return NextResponse.json(
+      { error: "Gagal mengekspor data laporan." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   const header = [
     "Nomor Tiket",
     "Prioritas",

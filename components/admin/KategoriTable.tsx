@@ -241,7 +241,7 @@ export default function KategoriTable({
             disabled={creating}
             className="ml-auto min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-1.5 font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {creating ? "Menambah..." : "Tambah Kategori"}
+            {creating ? "Menambah" : "Tambah Kategori"}
           </button>
         </div>
       </form>
@@ -386,7 +386,7 @@ export default function KategoriTable({
                     }`}
                   >
                     {loadingId === category.id
-                      ? "Menyimpan..."
+                      ? "Menyimpan"
                       : category.aktif
                         ? "Nonaktifkan"
                         : "Aktifkan"}

@@ -1,25 +1,35 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CdpBrowser,
+  DROPZONE_SELECTORS,
   IS_LIVE_DB,
   SOFT_NAV_BUDGET_MS,
+  adjustStockViaApi,
   assertNoBrowserErrors,
   assertNoLegacyUiMarkers,
+  assertNoStore,
   clearBrowserCookies,
+  completeTicketViaUi,
   createMinimalPngBytes,
+  createPublicTicket,
   dispatchSyntheticFileDrop,
   dispatchSyntheticPaste,
+  extractLaporMeta,
   fetchManual,
+  getStockItems,
   loginForCookies,
   loginViaBrowser,
   measureContrastSamples,
+  moveTicketToMenungguUserViaUi,
   parseJsonSafe,
   pressKeyCombo,
   resetBrowserViewport,
+  resolveAndCloseTicketViaUi,
   resolveRoleCredentials,
   setBrowserTheme,
   setBrowserViewport,
   startE2eServer,
+  type CreatedPublicTicket,
   type E2eServerHandle,
 } from "./helpers/paket";
 
@@ -30,82 +40,6 @@ const ADMIN_CREDS = resolveRoleCredentials("admin");
 const USER_CREDS = resolveRoleCredentials("user");
 const IT_OR_ADMIN_CREDS = IT_CREDS ?? ADMIN_CREDS;
 const GA_OR_ADMIN_CREDS = GA_CREDS ?? ADMIN_CREDS;
-
-async function extractLaporMeta(
-  baseUrl: string,
-): Promise<{ siteId: string; categoryId: string; photoCategoryId: string } | null> {
-  const res = await fetchManual(baseUrl, "/lapor");
-  if (res.status !== 200) return null;
-  const siteId =
-    res.body.match(
-      /<select[^>]*id="public-site"[\s\S]*?<option[^>]*value="([0-9a-f-]{36})"/i,
-    )?.[1] ?? "";
-  const catBlock =
-    res.body.match(
-      /<select[^>]*id="public-category"[^>]*>([\s\S]*?)<\/select>/i,
-    )?.[1] ?? "";
-  const catOpts = Array.from(
-    catBlock.matchAll(
-      /<option[^>]*value="([0-9a-f-]{36})"[^>]*>([\s\S]*?)<\/option>/gi,
-    ),
-  );
-  const categoryId = catOpts[0]?.[1] ?? "";
-  if (!siteId || !categoryId) return null;
-  const photoCategoryId =
-    catOpts.find((m) =>
-      /foto|lampiran|perangkat|hardware|jaringan/i.test(m[2] ?? ""),
-    )?.[1] ?? categoryId;
-  return { siteId, categoryId, photoCategoryId };
-}
-
-async function createPublicTicket(
-  baseUrl: string,
-  options: { withImage?: boolean; prioritas?: string; judul?: string } = {},
-): Promise<{ id: string; aksesToken: string; kodeTiket: string } | null> {
-  const meta = await extractLaporMeta(baseUrl);
-  if (!meta) return null;
-  const form = new FormData();
-  form.set("pelaporNama", "Scenario Pelapor");
-  form.set("pelaporKontak", "081277776666");
-  form.set("siteId", meta.siteId);
-  form.set(
-    "categoryId",
-    options.withImage ? meta.photoCategoryId : meta.categoryId,
-  );
-  form.set("judul", options.judul ?? `E2E-T4-${Date.now()}`);
-  form.set(
-    "deskripsi",
-    "Skenario pengujian end-to-end berbasis CDP browser nyata.",
-  );
-  if (options.prioritas) form.set("prioritas", options.prioritas);
-  if (options.withImage) {
-    const png = createMinimalPngBytes();
-    const copy = new Uint8Array(png.byteLength);
-    copy.set(png);
-    form.set(
-      "lampiran",
-      new Blob([copy.buffer], { type: "image/png" }),
-      "scenario.png",
-    );
-  }
-  const res = await fetchManual(baseUrl, "/api/tiket/publik", {
-    method: "POST",
-    headers: { Origin: baseUrl },
-    body: form,
-  });
-  if (res.status !== 201) return null;
-  const json = parseJsonSafe<{
-    id?: string;
-    aksesToken?: string;
-    kodeTiket?: string;
-    ticket?: { id?: string; akses_token?: string; kode_tiket?: string };
-  }>(res.body);
-  const id = json?.id ?? json?.ticket?.id ?? "";
-  const aksesToken = json?.aksesToken ?? json?.ticket?.akses_token ?? "";
-  const kodeTiket = json?.kodeTiket ?? json?.ticket?.kode_tiket ?? "";
-  if (!id || !aksesToken) return null;
-  return { id, aksesToken, kodeTiket };
-}
 
 describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
   let server: E2eServerHandle;
@@ -156,66 +90,145 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
       }
       const pasted = await dispatchSyntheticPaste(
         browser,
-        '[data-testid="image-dropzone"], main form',
+        DROPZONE_SELECTORS,
         "s1-paste.png",
         "image/png",
         createMinimalPngBytes(),
       );
       expect(pasted).toBe(true);
       await new Promise((r) => setTimeout(r, 200));
+      const pastePreviewCount = await browser.evalJs<number>(
+        `document.querySelectorAll('main form img[src^="blob:"], main form img[src^="data:"]').length`,
+      );
+      expect(pastePreviewCount).toBeGreaterThan(0);
 
       const dropped = await dispatchSyntheticFileDrop(
         browser,
-        '[data-testid="image-dropzone"], main form',
+        DROPZONE_SELECTORS,
         "s1-drop.png",
         "image/png",
         createMinimalPngBytes(),
       );
       expect(dropped).toBe(true);
       await new Promise((r) => setTimeout(r, 250));
+      const dropPreviewCount = await browser.evalJs<number>(
+        `document.querySelectorAll('main form img[src^="blob:"], main form img[src^="data:"]').length`,
+      );
+      expect(dropPreviewCount).toBeGreaterThanOrEqual(pastePreviewCount);
 
-      if (IS_LIVE_DB && meta) {
-        await browser.selectOption("#public-site", meta.siteId);
+      if (IS_LIVE_DB) {
+        expect(meta).not.toBeNull();
+        if (!meta) return;
+
+        if (meta.hasSiteSelect) {
+          await browser.selectOption("#public-site", meta.siteId);
+        }
+        await browser.selectOption("#public-category", meta.photoCategoryId);
         await browser.fillInput("#public-name", "Budi Pelapor");
         await browser.fillInput("#public-contact", "081234567890");
         await browser.fillInput(
-          "#public-title",
-          `E2E-S1-Portal-${Date.now()}`,
-        );
-        await browser.fillInput(
           "#public-description",
-          "Laptop gagal tersambung ke VPN kantor dari layar /lapor.",
+          `Laptop gagal tersambung ke aplikasi kerja dari layar /lapor (${Date.now()}).`,
         );
         await browser.click('main form button[type="submit"]');
-        await browser.waitForSelector('a[href^="/status/"], main [role="status"]', {
-          timeoutMs: 15_000,
-        }).catch(() => undefined);
-      }
 
-      // 4. Verify localStorage recent ticket entry & delete on /
-      await browser.goto(`${server.baseUrl}/`);
-      const sampleToken = "33333333-3333-4333-8333-333333333333";
-      await browser.evalJs(
-        `(() => {
-          const existing = window.localStorage.getItem("it-ticketing-recent-tickets");
-          if (!existing) {
-            const list = [{ token: ${JSON.stringify(sampleToken)}, kodeTiket: "IT-S1", judul: "Riwayat S1", updatedAt: new Date().toISOString() }];
+        let createdToken = "";
+        const deadline = Date.now() + 20_000;
+        while (Date.now() < deadline) {
+          const curPath = await browser.evalJs<string>(
+            "window.location.pathname",
+          );
+          const m = curPath.match(/^\/status\/([0-9a-f-]{36})$/i);
+          if (m?.[1]) {
+            createdToken = m[1];
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        expect(createdToken).toMatch(/^[0-9a-f-]{36}$/i);
+
+        await browser.waitForSelector("main");
+        const copied = await browser.evalJs<boolean>(
+          `(() => {
+            const btn = Array.from(document.querySelectorAll("main button")).find((b) =>
+              /salin tautan/i.test(b.textContent ?? "")
+            );
+            if (!(btn instanceof HTMLButtonElement)) return false;
+            btn.click();
+            return true;
+          })()`,
+        );
+        expect(copied).toBe(true);
+
+        const storedBefore = await browser.evalJs<string>(
+          `JSON.stringify(Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)))`,
+        );
+        expect(storedBefore).toContain(createdToken);
+
+        // 4. Verify real localStorage recent ticket entry & delete on /
+        await browser.goto(`${server.baseUrl}/`);
+        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        expect(
+          await browser.evalJs<boolean>(
+            `Boolean(document.querySelector('a[href="/status/${createdToken}"]'))`,
+          ),
+        ).toBe(true);
+
+        const deleted = await browser.evalJs<boolean>(
+          `(() => {
+            const link = document.querySelector('a[href="/status/${createdToken}"]');
+            const card = link?.closest("li, div");
+            const btns = Array.from((card ?? document.querySelector("main"))?.querySelectorAll("button") ?? []);
+            const btn = btns.find((b) =>
+              /hapus|bersihkan/i.test(b.textContent ?? "") || /hapus/i.test(b.getAttribute("aria-label") ?? "")
+            );
+            if (!(btn instanceof HTMLButtonElement)) return false;
+            btn.click();
+            return true;
+          })()`,
+        );
+        expect(deleted).toBe(true);
+        await new Promise((r) => setTimeout(r, 150));
+        expect(
+          await browser.evalJs<boolean>(
+            `Boolean(document.querySelector('a[href="/status/${createdToken}"]'))`,
+          ),
+        ).toBe(false);
+        const storedAfter = await browser.evalJs<string>(
+          `JSON.stringify(Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)))`,
+        );
+        expect(storedAfter).not.toContain(createdToken);
+      } else {
+        // Non-live DB mode: verify localStorage recent-ticket delete UI explicitly
+        await browser.goto(`${server.baseUrl}/`);
+        const sampleToken = "33333333-3333-4333-8333-333333333333";
+        await browser.evalJs(
+          `(() => {
+            const list = [{ token: ${JSON.stringify(sampleToken)}, nomorTiket: "IT-S1", kategori: "Riwayat S1", createdAt: new Date().toISOString() }];
             window.localStorage.setItem("it-ticketing-recent-tickets", JSON.stringify(list));
             window.localStorage.setItem("public-ticket-history", JSON.stringify(list));
-          }
-        })()`,
-      );
-      await browser.goto(`${server.baseUrl}/`);
-      await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll("main button")).find((b) =>
-            /hapus|bersihkan/i.test(b.textContent ?? "") || /hapus/i.test(b.getAttribute("aria-label") ?? "")
-          );
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 150));
+          })()`,
+        );
+        await browser.goto(`${server.baseUrl}/`);
+        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        const deleted = await browser.evalJs<boolean>(
+          `(() => {
+            const btn = Array.from(document.querySelectorAll("main button")).find((b) =>
+              /hapus|bersihkan/i.test(b.textContent ?? "") || /hapus/i.test(b.getAttribute("aria-label") ?? "")
+            );
+            if (!(btn instanceof HTMLButtonElement)) return false;
+            btn.click();
+            return true;
+          })()`,
+        );
+        expect(deleted).toBe(true);
+        await new Promise((r) => setTimeout(r, 150));
+        expect(
+          await browser.evalJs<boolean>(
+            `Boolean(document.querySelector('a[href="/status/${sampleToken}"]'))`,
+          ),
+        ).toBe(false);
+      }
       assertNoBrowserErrors(browser);
     } finally {
       await browser.evalJs(
@@ -227,11 +240,14 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
   it("Scenario 2: Public Lookup via Header & Self-Service Lightbox Preview (/, PublicHeader, Lightbox open/Escape)", async () => {
     const ticket = IS_LIVE_DB
       ? await createPublicTicket(server.baseUrl, {
+          mode: "photo",
           withImage: true,
-          judul: `E2E-S2-LB-${Date.now()}`,
         })
       : null;
-    const targetToken = ticket?.aksesToken ?? "44444444-4444-4444-8444-444444444444";
+    if (IS_LIVE_DB) {
+      expect(ticket).not.toBeNull();
+    }
+    const targetToken = ticket?.token ?? "44444444-4444-4444-8444-444444444444";
 
     await browser.goto(`${server.baseUrl}/`);
     await browser.waitForSelector("header");
@@ -265,75 +281,73 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
     async () => {
       if (!IT_OR_ADMIN_CREDS) return;
       const ticket = await createPublicTicket(server.baseUrl, {
-        judul: `E2E-S3-LOOP-${Date.now()}`,
+        mode: "default",
       });
       expect(ticket).not.toBeNull();
       if (!ticket) return;
 
-      // IT claims & puts on menunggu_user with reason
-      await loginViaBrowser(
-        browser,
-        server.baseUrl,
-        IT_OR_ADMIN_CREDS.email,
-        IT_OR_ADMIN_CREDS.password,
-      );
-      await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
-      await browser.waitForSelector("main");
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll("main button")).find((b) => /ambil|mulai proses/i.test(b.textContent ?? ""));
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 800));
-      const reason = `Butuh ID TeamViewer S3 ${Date.now()}`;
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll("main button")).find((b) => /menunggu user/i.test(b.textContent ?? ""));
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 250));
-      await browser.evalJs(
-        `(() => {
-          const ta = document.querySelector('[role="dialog"] textarea, [role="alertdialog"] textarea, main textarea');
-          if (ta instanceof HTMLTextAreaElement) {
-            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-            setter?.call(ta, ${JSON.stringify(reason)});
-            ta.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          const submit = Array.from(document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button, main button')).find((b) => /kirim|simpan|konfirmasi|lanjutkan/i.test(b.textContent ?? ""));
-          if (submit instanceof HTMLButtonElement) submit.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 900));
+      try {
+        // IT claims & puts on menunggu_user with reason
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        const reason = `Butuh ID TeamViewer S3 ${Date.now()}`;
+        await moveTicketToMenungguUserViaUi(
+          browser,
+          server.baseUrl,
+          ticket.id,
+          reason,
+        );
 
-      // Public reporter replies -> auto-resumes to diproses
-      await clearBrowserCookies(browser);
-      await browser.goto(`${server.baseUrl}/status/${ticket.aksesToken}`);
-      await browser.waitForText(reason);
-      const reply = `ID saya 11223344 ${Date.now()}`;
-      await browser.fillInput("main textarea", reply);
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll("main button")).find((b) => /kirim balasan|kirim/i.test(b.textContent ?? ""));
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await browser.waitForText(reply);
+        // Public reporter replies -> auto-resumes to diproses
+        await clearBrowserCookies(browser);
+        await browser.goto(`${server.baseUrl}/status/${ticket.token}`);
+        await browser.waitForText(reason);
+        const reply = `ID saya 11223344 ${Date.now()}`;
+        await browser.fillInput("main textarea", reply);
+        await browser.evalJs(
+          `(() => {
+            const btn = Array.from(document.querySelectorAll("main button")).find((b) => /kirim balasan|kirim/i.test(b.textContent ?? ""));
+            if (btn instanceof HTMLButtonElement) btn.click();
+          })()`,
+        );
+        await browser.waitForText(reply);
 
-      // IT logs back in and opens Notification Bell
-      await loginViaBrowser(
-        browser,
-        server.baseUrl,
-        IT_OR_ADMIN_CREDS.email,
-        IT_OR_ADMIN_CREDS.password,
-      );
-      await browser.goto(`${server.baseUrl}/dashboard`);
-      await browser.waitForSelector('header button[aria-label*="Notifikasi" i]');
-      await browser.click('header button[aria-label*="Notifikasi" i]');
-      await new Promise((r) => setTimeout(r, 250));
-      assertNoBrowserErrors(browser);
+        // IT logs back in and opens Notification Bell
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/dashboard`);
+        await browser.waitForSelector('header button[aria-label*="Notifikasi" i]');
+        await browser.click('header button[aria-label*="Notifikasi" i]');
+        await new Promise((r) => setTimeout(r, 350));
+        const notifVisible = await browser.evalJs<boolean>(
+          `(() => {
+            const text = document.body.innerText;
+            return text.includes(${JSON.stringify(ticket.nomorTiket)}) || /balasan|pelapor|menunggu|notifikasi/i.test(text);
+          })()`,
+        );
+        expect(notifVisible).toBe(true);
+        assertNoBrowserErrors(browser);
+      } finally {
+        try {
+          await loginViaBrowser(
+            browser,
+            server.baseUrl,
+            IT_OR_ADMIN_CREDS.email,
+            IT_OR_ADMIN_CREDS.password,
+          );
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+        } catch {
+          // best-effort cleanup
+        }
+      }
     },
   );
 
@@ -342,77 +356,83 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
     async () => {
       if (!IT_OR_ADMIN_CREDS) return;
       const p0Ticket = await createPublicTicket(server.baseUrl, {
-        prioritas: "P0",
-        judul: `E2E-S4-P0-${Date.now()}`,
+        mode: "p0",
       });
       expect(p0Ticket).not.toBeNull();
       if (!p0Ticket) return;
 
-      await loginViaBrowser(
-        browser,
-        server.baseUrl,
-        IT_OR_ADMIN_CREDS.email,
-        IT_OR_ADMIN_CREDS.password,
-      );
-      await browser.goto(`${server.baseUrl}/antrian`);
-      await browser.waitForText(p0Ticket.kodeTiket);
-      const queueText = await browser.evalJs<string>("document.body.innerText");
-      expect(queueText).toContain("P0");
-      expect(queueText).toMatch(/SLA|Sisa|Terlambat/i);
+      try {
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/antrian`);
+        await browser.waitForText(p0Ticket.nomorTiket);
+        const queueText = await browser.evalJs<string>("document.body.innerText");
+        expect(queueText).toContain("P0");
+        expect(queueText).toMatch(/SLA|Sisa|Terlambat/i);
 
-      await browser.evalJs(
-        `(() => {
-          const rows = Array.from(document.querySelectorAll("main tr, main [data-ticket-id]"));
-          const row = rows.find((r) => (r.textContent ?? "").includes(${JSON.stringify(p0Ticket.kodeTiket)}));
-          const btn = row ? Array.from(row.querySelectorAll("button")).find((b) => /ambil/i.test(b.textContent ?? "")) : null;
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 900));
+        const claimed = await browser.evalJs<boolean>(
+          `(() => {
+            const rows = Array.from(document.querySelectorAll("main tr, main [data-ticket-id]"));
+            const row = rows.find((r) => (r.textContent ?? "").includes(${JSON.stringify(p0Ticket.nomorTiket)}));
+            const btn = row ? Array.from(row.querySelectorAll("button")).find((b) => /ambil/i.test(b.textContent ?? "")) : null;
+            if (!(btn instanceof HTMLButtonElement)) return false;
+            btn.click();
+            return true;
+          })()`,
+        );
+        expect(claimed).toBe(true);
+        await new Promise((r) => setTimeout(r, 900));
 
-      await browser.goto(`${server.baseUrl}/tiket/${p0Ticket.id}`);
-      await browser.waitForSelector("main");
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll("main button")).find((b) => /selesaikan/i.test(b.textContent ?? ""));
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 250));
-      await browser.evalJs(
-        `(() => {
-          const ta = document.querySelector("main textarea");
-          if (ta instanceof HTMLTextAreaElement) {
-            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-            setter?.call(ta, "Solusi S4 Selesai via Canned Flow.");
-            ta.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          const submit = Array.from(document.querySelectorAll("main button")).find((b) => /simpan solusi|selesaikan tiket|konfirmasi selesai/i.test(b.textContent ?? ""));
-          if (submit instanceof HTMLButtonElement) submit.click();
-        })()`,
-      );
-      await new Promise((r) => setTimeout(r, 900));
+        await completeTicketViaUi(
+          browser,
+          server.baseUrl,
+          p0Ticket.id,
+          "Solusi S4 Selesai via Canned Flow.",
+          "2",
+        );
 
-      await clearBrowserCookies(browser);
-      await browser.goto(`${server.baseUrl}/status/${p0Ticket.aksesToken}`);
-      await browser.waitForText("Solusi S4 Selesai via Canned Flow.");
-      await browser.evalJs(
-        `(() => {
-          const star = document.querySelector('main button[aria-label*="5" i], main button[aria-label*="Bintang" i]');
-          if (star instanceof HTMLButtonElement) star.click();
-          const submit = Array.from(document.querySelectorAll("main button")).find((b) => /kirim rating|tutup tiket|konfirmasi selesai/i.test(b.textContent ?? ""));
-          if (submit instanceof HTMLButtonElement) submit.click();
-        })()`,
-      );
-      await browser.waitForSelector('[role="alertdialog"]');
-      await browser.evalJs(
-        `(() => {
-          const btn = Array.from(document.querySelectorAll('[role="alertdialog"] button')).find((b) => !/batal/i.test(b.textContent ?? ""));
-          if (btn instanceof HTMLButtonElement) btn.click();
-        })()`,
-      );
-      await browser.waitForSelector('[role="status"]');
-      assertNoBrowserErrors(browser);
+        await clearBrowserCookies(browser);
+        await browser.goto(`${server.baseUrl}/status/${p0Ticket.token}`);
+        await browser.waitForText("Solusi S4 Selesai via Canned Flow.");
+        await browser.evalJs(
+          `(() => {
+            const star = document.querySelector('main button[aria-label*="5" i], main button[aria-label*="Bintang" i]');
+            if (star instanceof HTMLButtonElement) star.click();
+            const submit = Array.from(document.querySelectorAll("main button")).find((b) => /kirim rating|tutup tiket|konfirmasi selesai/i.test(b.textContent ?? ""));
+            if (submit instanceof HTMLButtonElement) submit.click();
+          })()`,
+        );
+        await browser.waitForSelector('[role="alertdialog"]');
+        await browser.evalJs(
+          `(() => {
+            const btn = Array.from(document.querySelectorAll('[role="alertdialog"] button')).find((b) => !/batal/i.test(b.textContent ?? ""));
+            if (btn instanceof HTMLButtonElement) btn.click();
+          })()`,
+        );
+        await browser.waitForSelector('[role="status"]');
+        const pubRes = await fetchManual(
+          server.baseUrl,
+          `/api/tiket/publik/${p0Ticket.token}`,
+        );
+        expect(pubRes.body).toContain("ditutup");
+        assertNoBrowserErrors(browser);
+      } finally {
+        try {
+          await loginViaBrowser(
+            browser,
+            server.baseUrl,
+            IT_OR_ADMIN_CREDS.email,
+            IT_OR_ADMIN_CREDS.password,
+          );
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, p0Ticket);
+        } catch {
+          // best-effort cleanup
+        }
+      }
     },
   );
 
@@ -421,63 +441,89 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
     async () => {
       if (!IT_OR_ADMIN_CREDS || !USER_CREDS) return;
       const ticket = await createPublicTicket(server.baseUrl, {
-        judul: `E2E-S5-ISO-${Date.now()}`,
+        mode: "default",
       });
+      expect(ticket).not.toBeNull();
       if (!ticket) return;
 
-      const itCookie = await loginForCookies(
-        browser,
-        server.baseUrl,
-        IT_OR_ADMIN_CREDS.email,
-        IT_OR_ADMIN_CREDS.password,
-      );
-      const pubNote = `S5-PUBLIC-${Date.now()}`;
-      const intNote = `S5-SECRET-INTERNAL-${Date.now()}`;
+      try {
+        const itCookie = await loginForCookies(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        const pubNote = `S5-PUBLIC-${Date.now()}`;
+        const intNote = `S5-SECRET-INTERNAL-${Date.now()}`;
 
-      await fetchManual(server.baseUrl, `/api/tiket/${ticket.id}/comments`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: server.baseUrl,
-          Cookie: itCookie,
-        },
-        body: JSON.stringify({ isi: pubNote, isInternal: false }),
-      });
-      await fetchManual(server.baseUrl, `/api/tiket/${ticket.id}/comments`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: server.baseUrl,
-          Cookie: itCookie,
-        },
-        body: JSON.stringify({ isi: intNote, isInternal: true }),
-      });
+        const pubRes = await fetchManual(
+          server.baseUrl,
+          `/api/tiket/${ticket.id}/comments`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Origin: server.baseUrl,
+              Cookie: itCookie,
+            },
+            body: JSON.stringify({ isi: pubNote, isInternal: false }),
+          },
+        );
+        expect([200, 201]).toContain(pubRes.status);
 
-      // IT sees both
-      await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
-      await browser.waitForText(intNote);
+        const intRes = await fetchManual(
+          server.baseUrl,
+          `/api/tiket/${ticket.id}/comments`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Origin: server.baseUrl,
+              Cookie: itCookie,
+            },
+            body: JSON.stringify({ isi: intNote, isInternal: true }),
+          },
+        );
+        expect([200, 201]).toContain(intRes.status);
 
-      // Standard user never sees internal note
-      await loginViaBrowser(
-        browser,
-        server.baseUrl,
-        USER_CREDS.email,
-        USER_CREDS.password,
-      );
-      await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
-      await browser.waitForSelector("body");
-      expect(await browser.evalJs<string>("document.body.innerText")).not.toContain(
-        intNote,
-      );
+        // IT sees both
+        await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
+        await browser.waitForText(intNote);
 
-      // Public portal sees public note, never internal note
-      await clearBrowserCookies(browser);
-      await browser.goto(`${server.baseUrl}/status/${ticket.aksesToken}`);
-      await browser.waitForText(pubNote);
-      expect(await browser.evalJs<string>("document.body.innerText")).not.toContain(
-        intNote,
-      );
-      assertNoBrowserErrors(browser);
+        // Standard user never sees internal note
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          USER_CREDS.email,
+          USER_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
+        await browser.waitForSelector("body");
+        expect(
+          await browser.evalJs<string>("document.body.innerText"),
+        ).not.toContain(intNote);
+
+        // Public portal sees public note, never internal note
+        await clearBrowserCookies(browser);
+        await browser.goto(`${server.baseUrl}/status/${ticket.token}`);
+        await browser.waitForText(pubNote);
+        expect(
+          await browser.evalJs<string>("document.body.innerText"),
+        ).not.toContain(intNote);
+        assertNoBrowserErrors(browser);
+      } finally {
+        try {
+          await loginViaBrowser(
+            browser,
+            server.baseUrl,
+            IT_OR_ADMIN_CREDS.email,
+            IT_OR_ADMIN_CREDS.password,
+          );
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+        } catch {
+          // best-effort cleanup
+        }
+      }
     },
   );
 
@@ -506,6 +552,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
           body: JSON.stringify({
             judul: title,
             grup: "Jaringan",
+            masalah: "Kendala layanan IT yang memerlukan langkah SOP standar.",
             solusi: "1. Cek kabel LAN\n2. Jalankan:\n```bash\nipconfig /renew\n```",
             status: "published",
             is_internal: false,
@@ -526,20 +573,25 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
         // Edit Mode
         await browser.evalJs(
           `(() => {
-            const card = Array.from(document.querySelectorAll("main article, main section, main div")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
+            const card = Array.from(document.querySelectorAll("main article")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
             const editBtn = card ? Array.from(card.querySelectorAll("button")).find((b) => /edit|ubah/i.test(b.textContent ?? "")) : null;
             if (editBtn instanceof HTMLButtonElement) editBtn.click();
           })()`,
         );
+        await browser.waitForSelector(
+          'input[aria-label="Edit judul SOP"], main article form input:not([type="checkbox"])',
+        );
         await browser.evalJs(
           `(() => {
-            const input = Array.from(document.querySelectorAll('main input[type="text"], [role="dialog"] input[type="text"]')).find((i) => i instanceof HTMLInputElement && i.value.includes(${JSON.stringify(title)}));
+            const input = Array.from(document.querySelectorAll('input[aria-label="Edit judul SOP"], main article form input:not([type="checkbox"])')).find((i) => i instanceof HTMLInputElement && i.value.includes(${JSON.stringify(title)}));
             if (input instanceof HTMLInputElement) {
               const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
               setter?.call(input, ${JSON.stringify(editedTitle)});
               input.dispatchEvent(new Event("input", { bubbles: true }));
+              input.dispatchEvent(new Event("change", { bubbles: true }));
             }
-            const save = Array.from(document.querySelectorAll('main button, [role="dialog"] button')).find((b) => /simpan perubahan|simpan/i.test(b.textContent ?? ""));
+            const form = input?.closest("form");
+            const save = Array.from((form ?? document).querySelectorAll('button')).find((b) => /simpan perubahan/i.test(b.textContent ?? ""));
             if (save instanceof HTMLButtonElement) save.click();
           })()`,
         );
@@ -562,7 +614,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
         );
         await browser.evalJs(
           `(() => {
-            const card = Array.from(document.querySelectorAll("main article, main section, main div")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(editedTitle)}) && c.querySelector("button"));
+            const card = Array.from(document.querySelectorAll("main article")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(editedTitle)}) && c.querySelector("button"));
             const del = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
             if (del instanceof HTMLButtonElement) del.click();
           })()`,
@@ -607,11 +659,11 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
           Cookie: cookie,
         },
         body: JSON.stringify({
-          nomorAset: nomor,
-          namaPerangkat: "=CMD|'/C calc'!A0 Laptop",
+          nomor_aset: nomor,
+          nama_perangkat: "=CMD|'/C calc'!A0 Laptop",
           tipe: "laptop",
           status: "aktif",
-          ramGb: 8,
+          ram_gb: 8,
         }),
       });
       expect([200, 201]).toContain(createRes.status);
@@ -619,38 +671,82 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
         createRes.body,
       );
       const id = j?.asset?.id ?? j?.id ?? "";
+      expect(id.length).toBeGreaterThan(0);
       try {
         await browser.goto(`${server.baseUrl}/aset`);
         await browser.waitForText(nomor);
 
-        // Open Edit Modal
-        await browser.evalJs(
+        // Open Edit Modal & update ram_gb
+        const openedEdit = await browser.evalJs<boolean>(
           `(() => {
             const row = Array.from(document.querySelectorAll("main tr")).find((r) => (r.textContent ?? "").includes(${JSON.stringify(nomor)}));
             const edit = row ? Array.from(row.querySelectorAll("button")).find((b) => /edit|ubah/i.test(b.textContent ?? "")) : null;
-            if (edit instanceof HTMLButtonElement) edit.click();
+            if (!(edit instanceof HTMLButtonElement)) return false;
+            edit.click();
+            return true;
           })()`,
         );
+        expect(openedEdit).toBe(true);
+        await browser.waitForSelector('[role="dialog"][aria-modal="true"]');
+        const savedEdit = await browser.evalJs<boolean>(
+          `(() => {
+            const dlg = document.querySelector('[role="dialog"][aria-modal="true"]');
+            if (!dlg) return false;
+            const ramInput = Array.from(dlg.querySelectorAll("input")).find((i) =>
+              i.type === "number" || /ram/i.test((i.name ?? "") + " " + (i.id ?? ""))
+            );
+            if (ramInput instanceof HTMLInputElement) {
+              const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+              setter?.call(ramInput, "16");
+              ramInput.dispatchEvent(new Event("input", { bubbles: true }));
+              ramInput.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            const submit = dlg.querySelector('button[type="submit"]') ?? Array.from(dlg.querySelectorAll("button")).find((b) => /simpan/i.test(b.textContent ?? ""));
+            if (!(submit instanceof HTMLButtonElement)) return false;
+            submit.click();
+            return true;
+          })()`,
+        );
+        expect(savedEdit).toBe(true);
+        await new Promise((r) => setTimeout(r, 400));
+
+        // Open Service History drawer
+        const openedHist = await browser.evalJs<boolean>(
+          `(() => {
+            const row = Array.from(document.querySelectorAll("main tr")).find((r) => (r.textContent ?? "").includes(${JSON.stringify(nomor)}));
+            const hist = row ? Array.from(row.querySelectorAll("button")).find((b) => /riwayat|servis|detail/i.test(b.textContent ?? "")) : null;
+            if (!(hist instanceof HTMLButtonElement)) return false;
+            hist.click();
+            return true;
+          })()`,
+        );
+        expect(openedHist).toBe(true);
         await browser.waitForSelector('[role="dialog"]');
         await pressKeyCombo(browser, "Escape");
         await new Promise((r) => setTimeout(r, 150));
 
-        // Open Service History drawer
-        await browser.evalJs(
+        // Verify Export CSV button & formula-safe CSV output
+        const hasExportButton = await browser.evalJs<boolean>(
           `(() => {
-            const row = Array.from(document.querySelectorAll("main tr")).find((r) => (r.textContent ?? "").includes(${JSON.stringify(nomor)}));
-            const hist = row ? Array.from(row.querySelectorAll("button")).find((b) => /riwayat|servis|detail/i.test(b.textContent ?? "")) : null;
-            if (hist instanceof HTMLButtonElement) hist.click();
+            const btn = Array.from(document.querySelectorAll("main button, main a")).find((b) =>
+              /export csv|ekspor csv|unduh csv/i.test(b.textContent ?? "")
+            );
+            if (!btn) return false;
+            const cs = window.getComputedStyle(btn);
+            const enabled = !(btn instanceof HTMLButtonElement && btn.disabled);
+            return cs.display !== "none" && cs.visibility !== "hidden" && btn.getClientRects().length > 0 && enabled;
           })()`,
         );
-        await browser.waitForSelector('[role="dialog"]');
-        await pressKeyCombo(browser, "Escape");
+        expect(hasExportButton).toBe(true);
 
-        // Verify Export CSV button
-        const hasExport = await browser.evalJs<boolean>(
-          `Array.from(document.querySelectorAll("main button, main a")).some((b) => /export csv|ekspor csv|unduh csv/i.test(b.textContent ?? ""))`,
-        );
-        expect(hasExport).toBe(true);
+        const csvRes = await fetchManual(server.baseUrl, "/api/aset/export", {
+          headers: { Cookie: cookie },
+        });
+        expect(csvRes.status).toBe(200);
+        assertNoStore(csvRes);
+        expect(csvRes.body).toContain(nomor);
+        expect(csvRes.body).not.toMatch(/(?:^|,)"?=CMD/m);
+        expect(csvRes.body).toContain("'=CMD");
         assertNoBrowserErrors(browser);
       } finally {
         if (id) {
@@ -663,27 +759,160 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
     },
   );
 
-  it.skipIf(!GA_OR_ADMIN_CREDS || !IT_OR_ADMIN_CREDS)(
+  it.skipIf(!GA_OR_ADMIN_CREDS || !IT_OR_ADMIN_CREDS || !IS_LIVE_DB)(
     "Scenario 8: GA Stock Restock & menunggu_pengadaan Ticket Recovery + IT Notification",
     async () => {
-      if (!GA_OR_ADMIN_CREDS) return;
-      await loginViaBrowser(
+      if (!GA_OR_ADMIN_CREDS || !IT_OR_ADMIN_CREDS) return;
+      const gaCookie = await loginForCookies(
         browser,
         server.baseUrl,
         GA_OR_ADMIN_CREDS.email,
         GA_OR_ADMIN_CREDS.password,
       );
-      await browser.goto(`${server.baseUrl}/stok`);
-      await browser.waitForSelector("main");
-      const text = await browser.evalJs<string>("document.body.innerText");
-      expect(text).toMatch(/Stok|Sparepart|Pengadaan/i);
-      const html = await browser.evalJs<string>("document.body.innerHTML");
-      assertNoLegacyUiMarkers(html, {
-        checkClasses: true,
-        checkRawPunctuation: false,
-        checkEmojis: true,
-      });
-      assertNoBrowserErrors(browser);
+      const stocks = await getStockItems(server.baseUrl, gaCookie);
+      const kabel = stocks.find((s) => s.kode === "kabel_power") ?? stocks[0];
+      expect(kabel).toBeDefined();
+      if (!kabel) return;
+
+      const origQty = kabel.jumlah_stok;
+      let ticket: CreatedPublicTicket | null = null;
+      try {
+        if (origQty > 0) {
+          const zeroRes = await adjustStockViaApi(server.baseUrl, gaCookie, {
+            kode: kabel.kode,
+            delta: -origQty,
+            jenis: "penyesuaian",
+            catatan: "E2E S8 zero stock setup",
+          });
+          expect(zeroRes.status).toBe(200);
+        }
+
+        ticket = await createPublicTicket(server.baseUrl, {
+          mode: "procurement",
+        });
+        expect(ticket).not.toBeNull();
+        if (!ticket) return;
+        expect(ticket.status).toBe("menunggu_pengadaan");
+
+        // GA visits /stok, verifies clean Corporate UI, restocks +1 via UI
+        await browser.goto(`${server.baseUrl}/stok`);
+        await browser.waitForSelector("main table");
+        const html = await browser.evalJs<string>("document.body.innerHTML");
+        assertNoLegacyUiMarkers(html, {
+          checkClasses: true,
+          checkRawPunctuation: false,
+          checkEmojis: true,
+        });
+
+        const restocked = await browser.evalJs<boolean>(
+          `(() => {
+            const row = Array.from(document.querySelectorAll("main table tbody tr")).find((r) =>
+              (r.textContent ?? "").includes(${JSON.stringify(kabel.kode)})
+            );
+            if (!row) return false;
+            const qtyInput = row.querySelector('input[type="number"]');
+            if (qtyInput instanceof HTMLInputElement) {
+              const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+              setter?.call(qtyInput, "1");
+              qtyInput.dispatchEvent(new Event("input", { bubbles: true }));
+              qtyInput.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            const addBtn = Array.from(row.querySelectorAll("button")).find((b) => /\+\s*tambah/i.test(b.textContent ?? ""));
+            if (!(addBtn instanceof HTMLButtonElement)) return false;
+            addBtn.click();
+            return true;
+          })()`,
+        );
+        expect(restocked).toBe(true);
+        await browser.waitForText(ticket.nomorTiket);
+
+        const clickedRestore = await browser.evalJs<boolean>(
+          `(() => {
+            const cards = Array.from(document.querySelectorAll("main li, main tr"));
+            const item = cards.find((el) => (el.textContent ?? "").includes(${JSON.stringify(ticket.nomorTiket)}) && el.querySelector("button"));
+            const btn = item ? Array.from(item.querySelectorAll("button")).find((b) => /kembalikan|antrian|proses|aktifkan/i.test(b.textContent ?? "")) : null;
+            if (!(btn instanceof HTMLButtonElement)) return false;
+            btn.click();
+            return true;
+          })()`,
+        );
+        expect(clickedRestore).toBe(true);
+        await browser.waitForSelector('[role="alertdialog"][aria-modal="true"]');
+        const confirmedRestore = await browser.evalJs<boolean>(
+          `(() => {
+            const btns = Array.from(document.querySelectorAll('[role="alertdialog"] button'));
+            const confirm = btns.find((b) => /kembalikan/i.test(b.textContent ?? "") && !/batal/i.test(b.textContent ?? ""));
+            if (!(confirm instanceof HTMLButtonElement)) return false;
+            confirm.click();
+            return true;
+          })()`,
+        );
+        expect(confirmedRestore).toBe(true);
+
+        const restoreDeadline = Date.now() + 10_000;
+        let restoredFeedback = false;
+        while (Date.now() < restoreDeadline) {
+          restoredFeedback = await browser.evalJs<boolean>(
+            `Array.from(document.querySelectorAll('[role="status"]')).some((el) => /dikembalikan ke antrian/i.test(el.textContent ?? ""))`,
+          );
+          if (restoredFeedback) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        expect(restoredFeedback).toBe(true);
+
+        const pubRes = await fetchManual(
+          server.baseUrl,
+          `/api/tiket/publik/${ticket.token}`,
+        );
+        expect(pubRes.status).toBe(200);
+        expect(pubRes.body).toContain("baru");
+
+        // IT logs in, checks Notification Bell dropdown and /antrian queue
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/dashboard`);
+        await browser.waitForSelector('header button[aria-label*="Notifikasi" i]');
+        await browser.click('header button[aria-label*="Notifikasi" i]');
+        await new Promise((r) => setTimeout(r, 350));
+        const bellText = await browser.evalJs<string>("document.body.innerText");
+        expect(
+          bellText.includes(ticket.nomorTiket) ||
+            /pengadaan|stok|antrian/i.test(bellText),
+        ).toBe(true);
+
+        await browser.goto(`${server.baseUrl}/antrian`);
+        await browser.waitForText(ticket.nomorTiket);
+        assertNoBrowserErrors(browser);
+      } finally {
+        const curStocks = await getStockItems(server.baseUrl, gaCookie);
+        const curQty =
+          curStocks.find((s) => s.kode === kabel.kode)?.jumlah_stok ?? origQty;
+        if (curQty !== origQty) {
+          await adjustStockViaApi(server.baseUrl, gaCookie, {
+            kode: kabel.kode,
+            delta: origQty - curQty,
+            jenis: "penyesuaian",
+            catatan: "E2E S8 restore stock",
+          });
+        }
+        if (ticket) {
+          try {
+            await loginViaBrowser(
+              browser,
+              server.baseUrl,
+              IT_OR_ADMIN_CREDS.email,
+              IT_OR_ADMIN_CREDS.password,
+            );
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
+        }
+      }
     },
   );
 
