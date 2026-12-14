@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { getDefaultOrgId, orgCacheTag } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type FeatureFlags = {
@@ -49,15 +50,18 @@ const DEFAULT_WEEKLY_REPORT: WeeklyReportSetting = {
   chat_ids: [],
 };
 
-async function getAllSettingsMap(): Promise<
+async function getAllSettingsMap(orgId: string): Promise<
   Record<string, Record<string, unknown>>
 > {
   "use cache";
   cacheLife("hours");
-  cacheTag("settings");
+  cacheTag("settings", orgCacheTag("settings", orgId));
 
   const admin = createAdminClient();
-  const { data, error } = await admin.from("settings").select("kunci, nilai");
+  const { data, error } = await admin
+    .from("settings")
+    .select("kunci, nilai")
+    .eq("org_id", orgId);
   if (error) {
     throw new Error(`Gagal memuat pengaturan: ${error.message}`);
   }
@@ -79,9 +83,10 @@ async function getAllSettingsMap(): Promise<
 export async function getSetting<T extends Record<string, unknown>>(
   kunci: string,
   fallback: T,
+  orgId: string = getDefaultOrgId(),
 ): Promise<T> {
   try {
-    const map = await getAllSettingsMap();
+    const map = await getAllSettingsMap(orgId);
     const raw = map[kunci];
     if (!raw) return fallback;
     return { ...fallback, ...(raw as Partial<T>) };

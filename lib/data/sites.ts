@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { getDefaultOrgId, orgCacheTag } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type SiteRecord = {
@@ -11,15 +12,18 @@ export type SiteRecord = {
   aktif: boolean;
 };
 
-export async function getActiveSites(): Promise<SiteRecord[]> {
+export async function getActiveSites(
+  orgId: string = getDefaultOrgId(),
+): Promise<SiteRecord[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("sites");
+  cacheTag("sites", orgCacheTag("sites", orgId));
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("sites")
     .select("id, nama, jumlah_user, punya_it, aktif")
+    .eq("org_id", orgId)
     .eq("aktif", true)
     .order("nama");
 
@@ -30,15 +34,18 @@ export async function getActiveSites(): Promise<SiteRecord[]> {
   return (data ?? []) as SiteRecord[];
 }
 
-export async function getAllSites(): Promise<SiteRecord[]> {
+export async function getAllSites(
+  orgId: string = getDefaultOrgId(),
+): Promise<SiteRecord[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("sites");
+  cacheTag("sites", orgCacheTag("sites", orgId));
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("sites")
     .select("id, nama, jumlah_user, punya_it, aktif")
+    .eq("org_id", orgId)
     .order("nama");
 
   if (error) {
@@ -48,7 +55,10 @@ export async function getAllSites(): Promise<SiteRecord[]> {
   return (data ?? []) as SiteRecord[];
 }
 
-export async function getSiteById(id: string): Promise<SiteRecord | null> {
-  const sites = await getAllSites();
+export async function getSiteById(
+  id: string,
+  orgId: string = getDefaultOrgId(),
+): Promise<SiteRecord | null> {
+  const sites = await getAllSites(orgId);
   return sites.find((site) => site.id === id) ?? null;
 }

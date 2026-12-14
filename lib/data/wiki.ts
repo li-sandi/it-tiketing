@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { getDefaultOrgId, orgCacheTag } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type WikiArticleRecord = {
@@ -18,19 +19,25 @@ export type WikiArticleRecord = {
 export async function getWikiArticles({
   includeDrafts = false,
   includeInternal = includeDrafts,
-}: { includeDrafts?: boolean; includeInternal?: boolean } = {}): Promise<
+  orgId = getDefaultOrgId(),
+}: {
+  includeDrafts?: boolean;
+  includeInternal?: boolean;
+  orgId?: string;
+} = {}): Promise<
   WikiArticleRecord[]
 > {
   "use cache";
   cacheLife("hours");
-  cacheTag("wiki");
+  cacheTag("wiki", orgCacheTag("wiki", orgId));
 
   const admin = createAdminClient();
   let query = admin
     .from("knowledge_articles")
     .select(
       "id, judul, grup, masalah, solusi, kata_kunci, status, is_internal, diperbarui_pada",
-    );
+    )
+    .eq("org_id", orgId);
 
   if (!includeDrafts) {
     query = query.eq("status", "published");
@@ -51,12 +58,12 @@ export async function getWikiArticles({
   return (data ?? []) as WikiArticleRecord[];
 }
 
-export async function getPublishedPublicWikiArticles(): Promise<
-  WikiArticleRecord[]
-> {
+export async function getPublishedPublicWikiArticles(
+  orgId: string = getDefaultOrgId(),
+): Promise<WikiArticleRecord[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("wiki");
+  cacheTag("wiki", orgCacheTag("wiki", orgId));
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -64,6 +71,7 @@ export async function getPublishedPublicWikiArticles(): Promise<
     .select(
       "id, judul, grup, masalah, solusi, kata_kunci, status, is_internal, diperbarui_pada",
     )
+    .eq("org_id", orgId)
     .eq("status", "published")
     .eq("is_internal", false)
     .order("diperbarui_pada", { ascending: false })

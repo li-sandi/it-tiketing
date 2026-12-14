@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { getDefaultOrgId, orgCacheTag } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type SlemanScheduleRecord = {
@@ -11,15 +12,17 @@ export type SlemanScheduleRecord = {
 
 export async function getUpcomingSlemanSchedule(
   fromDate: string,
+  orgId: string = getDefaultOrgId(),
 ): Promise<SlemanScheduleRecord[]> {
   "use cache";
   cacheLife("minutes");
-  cacheTag("schedule");
+  cacheTag("schedule", orgCacheTag("schedule", orgId));
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("it_schedule")
     .select("id, tanggal, it_id")
+    .eq("org_id", orgId)
     .eq("jenis", "kunjungan_sleman")
     .gte("tanggal", fromDate)
     .order("tanggal", { ascending: true });

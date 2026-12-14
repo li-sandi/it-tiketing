@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
+import { getDefaultOrgId } from "@/lib/org";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { getFeatureFlags } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -135,6 +136,8 @@ export async function POST(request: Request) {
     );
     return jsonError("Gagal mencari artikel bantuan.", 500);
   }
+  // Public portal: tenant routing is not in place yet, so the default org.
+  const orgId = getDefaultOrgId();
   const keywords = deskripsi
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
@@ -155,6 +158,7 @@ export async function POST(request: Request) {
     const { data } = await admin
       .from("knowledge_articles")
       .select("id, judul, grup, masalah, solusi")
+      .eq("org_id", orgId)
       .eq("status", "published")
       .eq("is_internal", false)
       .textSearch("search_vector", query, { type: "websearch" })
@@ -166,6 +170,7 @@ export async function POST(request: Request) {
     let fallbackQuery = admin
       .from("knowledge_articles")
       .select("id, judul, grup, masalah, solusi")
+      .eq("org_id", orgId)
       .eq("status", "published")
       .eq("is_internal", false)
       .limit(3);
