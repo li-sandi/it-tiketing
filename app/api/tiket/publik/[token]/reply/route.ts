@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { getClientIp } from "@/lib/client-ip";
 import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
@@ -16,12 +17,6 @@ const NO_STORE = { "Cache-Control": "no-store, private" };
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE });
-}
-
-function getClientIp(request: Request) {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 function escapeIlikePattern(raw: string) {

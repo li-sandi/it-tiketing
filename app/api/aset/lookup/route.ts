@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/client-ip";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const PRIVATE_HEADERS = { "Cache-Control": "no-store, private" };
-
-function getClientIp(request: Request) {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
 
 function escapeIlikePattern(raw: string) {
   return raw.replace(/[\\%_]/g, "\\$&");

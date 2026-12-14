@@ -185,7 +185,7 @@ export default function SettingsForm({
           </div>
           <div>
             <label htmlFor="rl-emergency" className="mb-1 block text-xs font-medium text-[var(--muted)]">
-              Batas Darurat (P0)
+              Batas Eskalasi P0 Publik (per IP, maks RATE_LIMIT_KLAIM_P0)
             </label>
             <input
               id="rl-emergency"

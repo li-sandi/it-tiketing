@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { sanitizeRemoteLookupResult } from "@/lib/remote-id-policy";
@@ -11,12 +12,6 @@ const PRIVATE_HEADERS = { "Cache-Control": "no-store, private" };
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: PRIVATE_HEADERS });
-}
-
-function getClientIp(request: Request) {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 export async function POST(request: Request) {

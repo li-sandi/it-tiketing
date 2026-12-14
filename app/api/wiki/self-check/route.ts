@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
+import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { getFeatureFlags } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -7,8 +9,50 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The panel re-queries on every typing pause, so search gets a generous
+// budget. Gemini calls cost money and get a much smaller per-IP budget plus a
+// global ceiling so spread-out abuse cannot run up the bill.
+const SEARCH_LIMIT_PER_IP = 60;
+const AI_LIMIT_PER_IP = 10;
+const WINDOW_MINUTES = 15;
+const DEFAULT_AI_GLOBAL_PER_HOUR = 300;
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
+}
+
+function positiveIntEnv(raw: string | undefined, fallback: number): number {
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+async function aiBudgetAvailable(ip: string): Promise<boolean> {
+  try {
+    const perIp = await checkEndpointRateLimit({
+      ip,
+      bucket: "wiki-self-check-ai",
+      limit: AI_LIMIT_PER_IP,
+      windowMinutes: WINDOW_MINUTES,
+    });
+    if (!perIp.success) return false;
+    const global = await checkEndpointRateLimit({
+      ip: "global",
+      bucket: "wiki-self-check-ai-global",
+      limit: positiveIntEnv(
+        process.env.GEMINI_SELF_CHECK_GLOBAL_PER_HOUR,
+        DEFAULT_AI_GLOBAL_PER_HOUR,
+      ),
+      windowMinutes: 60,
+    });
+    return global.success;
+  } catch (err) {
+    console.error(
+      "Rate limit AI self-check gagal:",
+      err instanceof Error ? err.message : err,
+    );
+    return false;
+  }
 }
 
 export async function POST(request: Request) {
@@ -20,6 +64,36 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { articles: [], aiSummary: null },
       { headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const ip = getClientIp(request);
+  try {
+    const searchLimit = await checkEndpointRateLimit({
+      ip,
+      bucket: "wiki-self-check",
+      limit: SEARCH_LIMIT_PER_IP,
+      windowMinutes: WINDOW_MINUTES,
+    });
+    if (!searchLimit.success) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((searchLimit.reset - Date.now()) / 1000),
+      );
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan. Coba lagi nanti." },
+        {
+          status: 429,
+          headers: { ...NO_STORE_HEADERS, "Retry-After": String(retryAfter) },
+        },
+      );
+    }
+  } catch (err) {
+    // Search only hits our own database, so keep it available if the limiter
+    // backend is down. The Gemini budget below fails closed instead.
+    console.error(
+      "Rate limit self-check gagal:",
+      err instanceof Error ? err.message : err,
     );
   }
 
@@ -104,7 +178,12 @@ export async function POST(request: Request) {
   // Optional Gemini RAG synthesis (never sends PII, contacts, or remote credentials)
   let aiSummary: string | null = null;
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (geminiKey && articles.length > 0 && deskripsi.length >= 8) {
+  if (
+    geminiKey &&
+    articles.length > 0 &&
+    deskripsi.length >= 8 &&
+    (await aiBudgetAvailable(ip))
+  ) {
     try {
       const contextText = articles
         .map(
@@ -115,18 +194,26 @@ export async function POST(request: Request) {
 
       const prompt = `Kamu adalah asisten IT internal. Berikan 2-4 langkah pemeriksaan mandiri singkat dalam bahasa Indonesia berdasarkan SOP berikut. Jangan mengarang langkah di luar SOP.\n\nKeluhan: ${deskripsi}\n\nSOP Referensi:\n${contextText}`;
 
+      const model =
+        process.env.GEMINI_MODEL?.trim().replace(/[^a-z0-9.-]/gi, "") ||
+        DEFAULT_GEMINI_MODEL;
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
           }),
           signal: AbortSignal.timeout(6_000),
         },
       );
-      if (res.ok) {
+      if (!res.ok) {
+        console.error("Gemini self-check gagal:", res.status, model);
+      } else {
         const json = (await res.json()) as {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string }> };

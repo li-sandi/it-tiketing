@@ -4,6 +4,17 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-14] — Pengerasan portal publik (persiapan SaaS)
+
+### Keamanan (Security)
+- `app/api/tiket/publik/route.ts` — semua tiket anonim kini memakai kuota rate limit umum per IP; klaim P0 tidak lagi membuka kuota darurat 100. Eskalasi P0 dari pelapor anonim dibatasi per IP (`RATE_LIMIT_KLAIM_P0`, default 3 per jendela); di atas batas, tiket tetap dibuat dengan prioritas default. Jumlah user terdampak dibatasi maksimal jumlah user site.
+- `app/api/wiki/self-check/route.ts` — Cek Mandiri diberi rate limit pencarian (60/15 menit per IP) dan anggaran Gemini (10/15 menit per IP + batas global `GEMINI_SELF_CHECK_GLOBAL_PER_HOUR`). API key Gemini dikirim lewat header, bukan URL. Model bisa diatur via `GEMINI_MODEL` (gemini-2.0-flash sudah dimatikan Google per 1 Juni 2026).
+- `lib/client-ip.ts` — IP untuk rate limit diambil dari entri `X-Forwarded-For` yang ditambahkan proxy tepercaya (`TRUSTED_PROXY_HOPS`), bukan entri pertama yang bisa dipalsukan.
+- `next.config.ts` — security header dasar (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, frame-ancestors).
+- `docker-compose.onprem.yml` — port Postgres dan Redis hanya di-bind ke 127.0.0.1.
+
+---
+
 ## [2026-12-01] — Paket 1–4 & Audit UI/UX Corporate Service Desk
 
 ### Ditambahkan & Diubah (Added & Changed)

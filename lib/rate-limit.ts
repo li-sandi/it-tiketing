@@ -62,6 +62,7 @@ export function resolveRateLimitNumbers(overrides?: {
       overrides?.emergencyLimit ??
       parsePositiveInt(process.env.RATE_LIMIT_TIKET_DARURAT, 100),
     windowMinutes: overrides?.windowMinutes ?? 15,
+    p0ClaimLimit: parsePositiveInt(process.env.RATE_LIMIT_KLAIM_P0, 3),
   };
 }
 
@@ -69,7 +70,7 @@ const upstashLimiters = new Map<string, Ratelimit>();
 
 export async function checkPublicTicketRateLimit(params: {
   ip: string;
-  bucket: "general" | "emergency";
+  bucket: "general" | "p0-claim";
   limit: number;
   windowMinutes: number;
 }): Promise<LimitOutcome> {
