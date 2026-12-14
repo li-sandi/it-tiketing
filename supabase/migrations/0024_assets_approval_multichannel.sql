@@ -75,23 +75,36 @@ using (
   )
 );
 
-alter policy "Users can read events for accessible tickets"
-on public.ticket_events
-using (
-  exists (
-    select 1
-    from public.tickets
-    where tickets.id = ticket_events.ticket_id
-      and (
-        tickets.pembuat_id = (select auth.uid())
-        or (select public.current_app_role()) in ('it', 'admin')
-        or (
-          (select public.current_app_role()) = 'ga'
-          and tickets.approval_status <> 'tidak_perlu'
-        )
+-- Guarded: 0019 renames this policy on a fresh database, while the live
+-- project still had the old name. 0032 covers both names afterwards.
+do $guard$
+begin
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'ticket_events'
+      and policyname = 'Users can read events for accessible tickets'
+  ) then
+    alter policy "Users can read events for accessible tickets"
+    on public.ticket_events
+    using (
+      exists (
+        select 1
+        from public.tickets
+        where tickets.id = ticket_events.ticket_id
+          and (
+            tickets.pembuat_id = (select auth.uid())
+            or (select public.current_app_role()) in ('it', 'admin')
+            or (
+              (select public.current_app_role()) = 'ga'
+              and tickets.approval_status <> 'tidak_perlu'
+            )
+          )
       )
-  )
-);
+    );
+  end if;
+end
+$guard$;
 
 -- Initialize asset_id and approval_status on insert
 create or replace function public.init_ticket_asset_and_approval()

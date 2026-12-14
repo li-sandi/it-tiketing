@@ -5,7 +5,9 @@ INSERT INTO public.knowledge_articles (judul, grup, category_id, masalah, solusi
 SELECT
   v.judul,
   v.grup,
-  v.category_id::uuid,
+  -- Category ids are from the live project; on a fresh database they do not
+  -- exist, so fall back to NULL instead of failing the foreign key.
+  (SELECT c.id FROM public.categories c WHERE c.id = v.category_id::uuid),
   v.masalah,
   v.solusi,
   v.kata_kunci,

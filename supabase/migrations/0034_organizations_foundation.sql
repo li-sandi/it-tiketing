@@ -145,3 +145,27 @@ begin
 end
 $$;
 
+
+-- Transition period: the app still writes users.peran. Mirror it into the
+-- default organization's membership so new and re-roled users stay in sync.
+-- Drop this trigger once the app writes memberships directly (step 2).
+create or replace function public.sync_default_membership()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.memberships (org_id, user_id, peran)
+  values ('00000000-0000-4000-8000-000000000001', new.id, new.peran)
+  on conflict (org_id, user_id) do update set peran = excluded.peran;
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_default_membership() from public, anon, authenticated;
+
+drop trigger if exists trg_sync_default_membership on public.users;
+create trigger trg_sync_default_membership
+after insert or update of peran on public.users
+for each row execute function public.sync_default_membership();

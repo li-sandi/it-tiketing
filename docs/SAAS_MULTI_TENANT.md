@@ -14,7 +14,7 @@ Dokumen kerja untuk Fase 1 roadmap SaaS: fondasi multi-tenant. Setiap langkah di
 
 | # | Isi | Perlu ubah kode app? | Status |
 |---|-----|----------------------|--------|
-| 1 | `0034_organizations_foundation.sql`: tabel organizations + memberships, `org_id` dengan DEFAULT org default dan backfill, fungsi `user_org_ids()` | Tidak | Draf, belum diuji |
+| 1 | `0034_organizations_foundation.sql`: tabel organizations + memberships, `org_id` dengan DEFAULT org default dan backfill, fungsi `user_org_ids()`, trigger sinkron `users.peran` → membership org default | Tidak | Lulus uji lokal (14 Des 2026), belum diterapkan ke live |
 | 2 | Helper `getActiveOrg()` di server dan `org_id` eksplisit di setiap insert/query service role; cache key dan tag `use cache` memuat `org_id` | Ya | Belum |
 | 3 | Kunci unik per org: `settings (org_id, kunci)`, `assets (org_id, nomor_aset)`, `inventory_stocks (org_id, kode)`, nomor tiket per org (`prefiks-1042`), sekaligus mengubah `onConflict` di kode | Ya | Belum |
 | 4 | RLS berbasis `org_id in (select user_org_ids())` untuk semua tabel di atas; kurangi pemakaian `createAdminClient` di route yang dipicu user | Ya | Belum |
@@ -23,6 +23,15 @@ Dokumen kerja untuk Fase 1 roadmap SaaS: fondasi multi-tenant. Setiap langkah di
 | 7 | Hapus DEFAULT pada `org_id` setelah semua insert mengisi `org_id` eksplisit | Tidak | Belum |
 
 Langkah 1 aman untuk instalasi Debito yang sekarang: aplikasi tidak perlu diubah karena kolom baru punya DEFAULT, dan tidak ada kebijakan RLS lama yang diubah.
+
+## Catatan drift migrasi
+
+Saat `supabase db reset` pertama kali, dua migrasi lama gagal dijalankan dari database kosong karena isinya bergantung pada kondisi database live:
+
+- `0024` mengubah policy `ticket_events` dengan nama lama yang sudah diganti oleh `0019`. Sekarang dibungkus pengecekan keberadaan policy (`0032` sudah menangani kedua nama).
+- `0030` memakai UUID kategori dari database live. Sekarang `category_id` menjadi NULL bila kategorinya tidak ada.
+
+Keduanya sudah diterapkan di live, jadi perubahan ini hanya berpengaruh untuk database baru (lokal, staging, tenant baru). Live juga hanya mencatat migrasi 0021 ke atas di `supabase_migrations`. Sebelum memakai `supabase db push` ke live, riwayat migrasinya perlu disamakan dulu dengan `supabase migration repair`.
 
 ## Cara menguji langkah 1 di lokal
 
