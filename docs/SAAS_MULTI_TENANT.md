@@ -38,7 +38,7 @@ Keduanya sudah diterapkan di live, jadi perubahan ini hanya berpengaruh untuk da
 Butuh Docker Desktop yang sedang berjalan.
 
 ```powershell
-npx supabase init        # sekali saja, membuat supabase/config.toml
+# config sudah ada di supabase/config.jsonc
 npx supabase start       # menyalakan stack lokal
 npx supabase db reset    # menjalankan ulang semua migrasi 0001..0034 dari nol
 ```
