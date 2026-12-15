@@ -3,6 +3,7 @@ import Link from "next/link";
 import PublicHeader from "@/components/layout/PublicHeader";
 import ItQueueSummary from "@/components/public/ItQueueSummary";
 import PublicTicketForm from "@/components/tiket/PublicTicketForm";
+import { getTurnstileSiteKey } from "@/lib/turnstile";
 import { getActiveCategories } from "@/lib/data/categories";
 import { queueHeadline } from "@/lib/antrian-publik";
 import { getPublicQueueSummary } from "@/lib/data/queue-summary";
@@ -75,6 +76,7 @@ async function PublicReportFormLoader() {
       sites={sites}
       stocks={stocks}
       queueStatus={queueStatus}
+      turnstileSiteKey={getTurnstileSiteKey()}
     />
   );
 }

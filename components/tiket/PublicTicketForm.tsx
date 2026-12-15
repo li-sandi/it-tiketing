@@ -16,6 +16,7 @@ import HandlingChoice, { defaultHandling } from "@/components/tiket/HandlingChoi
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
+import TurnstileWidget from "@/components/tiket/TurnstileWidget";
 import {
   SelfHelpConfirmDialog,
   SelfHelpIntroDialog,
@@ -39,11 +40,13 @@ export default function PublicTicketForm({
   sites,
   stocks = [],
   queueStatus = null,
+  turnstileSiteKey = null,
 }: {
   categories: CategoryOption[];
   sites: Site[];
   stocks?: InventoryStockItem[];
   queueStatus?: string | null;
+  turnstileSiteKey?: string | null;
 }) {
   const router = useRouter();
   const singleSite = sites.length === 1 ? sites[0] : null;
@@ -69,6 +72,8 @@ export default function PublicTicketForm({
   } | null>(null);
   const [requestUpgradeRam, setRequestUpgradeRam] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<string | null>(null);
   // Popup "atasi sendiri" tampil otomatis tiap kali halaman Lapor dibuka.
@@ -213,6 +218,10 @@ export default function PublicTicketForm({
       return fail("Ukuran foto maksimal 5 MB.", "public-photo");
     }
 
+    if (turnstileSiteKey && !captchaToken) {
+      return fail("Centang kotak pemeriksaan anti-robot dulu.", "public-captcha");
+    }
+
     // Tiket baru dikirim setelah pelapor mencentang checklist atasi sendiri.
     setConfirmOpen(true);
   }
@@ -241,6 +250,7 @@ export default function PublicTicketForm({
     formData.set("rekomendasiUpgradeRam", String(requestUpgradeRam));
     if (file) formData.set("file", file);
     if (remoteFile && isRemote) formData.set("remoteFile", remoteFile);
+    if (captchaToken) formData.set("cf-turnstile-response", captchaToken);
 
     try {
       const response = await fetch("/api/tiket/publik", {
@@ -282,6 +292,8 @@ export default function PublicTicketForm({
           : "Tiket belum terkirim. Periksa sambungan internet lalu coba lagi.",
       );
       setLoading(false);
+      // Token Turnstile hanya berlaku sekali; minta yang baru.
+      if (turnstileSiteKey) setCaptchaResetKey((key) => key + 1);
     }
   }
 
@@ -461,6 +473,9 @@ export default function PublicTicketForm({
           placeholder="Contoh: Sejak pagi headset tidak ada suara saat telepon. Sudah dicabut-colok tapi tetap sama."
           className="w-full rounded border px-3 py-2"
         />
+        <p className="mt-1 text-xs text-[var(--secondary)]">
+          Isi keluhan dipakai untuk mencari panduan yang cocok, termasuk lewat AI (Google Gemini). Jangan tulis password atau nomor pribadi di sini.
+        </p>
       </div>
 
       <SelfCheckPanel
@@ -594,6 +609,17 @@ export default function PublicTicketForm({
         onRemoteFileChange={setRemoteFile}
         onAssetDetected={handleAssetDetected}
       />
+
+      {turnstileSiteKey && (
+        <div id="public-captcha" tabIndex={-1}>
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            onToken={setCaptchaToken}
+            resetKey={captchaResetKey}
+          />
+          {fieldError("public-captcha")}
+        </div>
+      )}
 
       {error && !errorField && (
         <p

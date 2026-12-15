@@ -4,6 +4,15 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Anti-robot di form lapor + keterbukaan pemakaian Gemini (audit 8 Des, P0 #3 dan #5)
+
+- `lib/turnstile.ts` (baru) + `components/tiket/TurnstileWidget.tsx` (baru): Cloudflare Turnstile di `/lapor`. Aktif hanya kalau `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` diisi; kosong = perilaku lama. `/api/tiket/publik` memverifikasi token ke Cloudflare (gagal tertutup: Cloudflare tidak terjangkau = 503 dengan pesan jelas). Token diminta ulang setelah kirim gagal.
+- `lib/redaksi-ai.ts` (baru): keluhan disaring sebelum dikirim ke Gemini (password, email, nomor HP, deret angka panjang seperti ID AnyDesk).
+- Form lapor publik dan form tiket login: keterangan di bawah "Ceritakan masalahnya" bahwa isi keluhan dipakai untuk mencari panduan, termasuk lewat AI Google Gemini. Panel Cek Mandiri memberi label "Saran AI (Google Gemini), bisa keliru".
+- Tes: `turnstile.test.ts` (5), `redaksi-ai.test.ts` (2).
+
+---
+
 ## [2026-12-15] — Papan "siapa sedang mengerjakan apa" di halaman lapor
 
 - `ItQueueSummary`: angka ringkasan diganti daftar per petugas IT (role `it` selalu tampil, admin hanya kalau memegang tiket). Tiap petugas: "Task <nomor tiket>", detail disamarkan `****`, dan status (sedang dikerjakan / menunggu jawaban pelapor / dijadwalkan kunjungan / menunggu barang), maks. 5 per petugas. Petugas tanpa tiket tampil "Tidak ada tugas". Baris "Belum diambil petugas: N tiket" dan kalimat status di atasnya.

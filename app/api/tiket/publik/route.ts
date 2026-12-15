@@ -13,6 +13,7 @@ import { getRateLimitSetting } from "@/lib/settings";
 import { prosesNotifikasiTiketBaru } from "@/lib/sleman";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeIlikePattern } from "@/lib/ilike";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
 const UUID_PATTERN =
@@ -127,6 +128,16 @@ export async function POST(request: Request) {
 
   if (textField(formData, "website")) {
     return jsonError("Permintaan tidak valid.", 400);
+  }
+
+  const captcha = await verifyTurnstile(textField(formData, "cf-turnstile-response"), ip);
+  if (!captcha.ok) {
+    return jsonError(
+      captcha.reason === "unavailable"
+        ? "Pemeriksaan anti-robot sedang tidak bisa dihubungi. Coba lagi sebentar, atau hubungi IT lewat telepon."
+        : "Centang pemeriksaan anti-robot dulu, lalu kirim lagi.",
+      captcha.reason === "unavailable" ? 503 : 400,
+    );
   }
 
   const nama = textField(formData, "nama");

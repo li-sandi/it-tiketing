@@ -436,6 +436,9 @@ export default function TicketForm({
           rows={4}
           className="w-full rounded border px-3 py-2"
         />
+        <p className="mt-1 text-xs text-[var(--secondary)]">
+          Isi keluhan dipakai untuk mencari panduan yang cocok, termasuk lewat AI (Google Gemini). Jangan tulis password atau nomor pribadi di sini.
+        </p>
       </div>
 
       <SelfCheckPanel
