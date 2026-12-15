@@ -6,7 +6,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 
 ## 15 Desember 2026: Halaman lapor dan status tiket dibuat lebih mudah untuk karyawan awam
 
-**Status:** belum aktif. Menunggu pemeriksaan dan izin gabung (PR terbuka).
+**Status:** sudah aktif di server utama (https://it-tiketing.vercel.app) sejak 15 Desember 2026 sore. Digabung atas instruksi Miko, dan pemasangan berhasil.
 
 - **Apa yang berubah:**
   - **Pilih masalah dua langkah.** Pertama pilih kelompok dengan tombol besar berbahasa sehari-hari ("Internet, Jaringan & VPN", "Perangkat & Aksesoris", "Laptop Lemot & Setup Laptop", "Aplikasi & Windows"). Setelah dibuka, baru muncul daftar masalahnya. Kode P0–P3 tidak ditampilkan lagi ke pelapor.
@@ -25,6 +25,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
   - Pengecekan tipe dan `next build` berhasil.
   - Uji kirim tiket sungguhan dilakukan di database **lokal**, bukan database kantor.
   - Screenshot HP dan desktop sebelum dan sesudah ada di folder `docs/laporan-perubahan/bukti/2026-12-15-ramah-awam/`.
+  - Setelah dipasang, halaman beranda, lapor, panduan, dan login di server utama sudah memakai tampilan baru. Pilihan masalah dua langkah juga tampil dengan data asli.
 - **Belum dikerjakan / langkah berikutnya:**
   - Notifikasi lewat DingTalk belum ada. Sekarang kabar otomatis hanya lewat email. Ini dicatat sebagai usulan di TRACKER (F3) dan perlu keputusan cara kirimnya.
   - Petunjuk lokasi stiker nomor aset masih umum, menunggu info dari tim IT.
@@ -114,5 +115,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 | Verifikasi anti-robot di form lapor (Cloudflare Turnstile, gratis) | Setengah jadi | Akun Cloudflare gratis |
 | Mode gangguan massal (banyak laporan untuk satu masalah digabung jadi satu tiket induk) | Belum mulai | - |
 | Prioritas tiket dari pengguna login dihitung di server | Belum mulai | - |
+| Kabar perkembangan tiket lewat DingTalk | Usulan, belum dibangun | Keputusan cara kirim (bot grup atau API perusahaan) dan cek biaya |
+| Petunjuk lokasi stiker nomor aset di form lapor | Masih umum | Info dari tim IT: stiker biasanya ditempel di mana |
 
 Catatan: pengingat SLA otomatis selama ini ternyata tidak berjalan. Ini prioritas berikutnya.
