@@ -39,6 +39,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key-for-build-check
+          CRON_SECRET: dummy-cron-secret-for-build-check
         run: npm run build
 
   database:
