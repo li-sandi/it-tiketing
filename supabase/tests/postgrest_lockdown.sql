@@ -90,6 +90,9 @@ begin
     perform pg_temp.expect_denied(v_user || ' delete attachments', $q$delete from public.attachments$q$);
     perform pg_temp.expect_denied(v_user || ' truncate tickets', $q$truncate public.tickets$q$);
     perform pg_temp.expect_denied(v_user || ' ubah peran', $q$update public.users set peran = 'admin' where id = auth.uid()$q$);
+    perform pg_temp.expect_denied(v_user || ' insert tiket langsung', format($q$insert into public.tickets (pembuat_id, site_id, category_id, tipe, deskripsi, prioritas, penanganan) select %L, site_id, category_id, tipe, 'spam', 'P0', 'onsite' from public.tickets where id = 'bbbbbbbb-0000-4000-8000-000000000001'$q$, v_user));
+    perform pg_temp.expect_denied(v_user || ' update kredensial remote', $q$update public.remote_credentials set password_terenkripsi = 'teks-biasa', kedaluwarsa_pada = now() + interval '10 years'$q$);
+    perform pg_temp.expect_denied(v_user || ' insert kredensial remote', $q$insert into public.remote_credentials (ticket_id, aplikasi, remote_id) values ('bbbbbbbb-0000-4000-8000-000000000001', 'anydesk', '123')$q$);
     perform pg_temp.expect_denied(v_user || ' baca cron_heartbeats', $q$select 1 from public.cron_heartbeats$q$);
     perform set_config('role', 'postgres', true);
   end loop;
