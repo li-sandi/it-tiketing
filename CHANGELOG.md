@@ -4,6 +4,20 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Alur tiket yang putus: approval, batal, buka ulang, serah-terima, alarm stok (audit 8 Des)
+
+- `app/api/tiket/[id]/approval`: keputusan "ditolak" menutup tiket (status `ditutup`), mencatat event status, dan menulis komentar publik berisi alasan. Tiket tidak lagi menunggu selamanya.
+- `claimTicket`: menolak tiket yang approval-nya `menunggu`/`ditolak`, dan tiket `menunggu_pengadaan` yang stoknya masih 0. Filter yang sama ada di UPDATE (anti balapan).
+- Aksi baru di `app/(app)/tiket/[id]/actions.ts`:
+  - `batalkanTiketOlehUser`: pembuat membatalkan tiket `baru` yang belum diambil IT;
+  - `bukaUlangTiketOlehUser`: pembuat membuka lagi tiket `selesai`, yang kembali ke petugas yang sama, lalu petugas diberi notifikasi;
+  - `serahkanTiket`: IT pemegang atau admin menyerahkan tiket ke IT lain, dengan event `assign`, catatan internal, dan notifikasi ke penerima.
+- UI: `components/tiket/CreatorTicketActions.tsx` dan `components/tiket/HandoverForm.tsx` (baru) di kartu "Aksi Tiket".
+- `lib/stok-alarm.ts` (baru): saat stok turun melewati batas minimum lewat `/api/stok/adjust`, GA dan admin diberi notifikasi (aplikasi + Telegram). Satu kali per penurunan, tidak berulang.
+- Tes: `stok-alarm.test.ts` (2).
+
+---
+
 ## [2026-12-15] — Papan "siapa sedang mengerjakan apa" di halaman lapor
 
 - `ItQueueSummary`: angka ringkasan diganti daftar per petugas IT (role `it` selalu tampil, admin hanya kalau memegang tiket). Tiap petugas: "Task <nomor tiket>", detail disamarkan `****`, dan status (sedang dikerjakan / menunggu jawaban pelapor / dijadwalkan kunjungan / menunggu barang), maks. 5 per petugas. Petugas tanpa tiket tampil "Tidak ada tugas". Baris "Belum diambil petugas: N tiket" dan kalimat status di atasnya.
