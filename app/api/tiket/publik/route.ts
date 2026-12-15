@@ -247,7 +247,7 @@ export async function POST(request: Request) {
     admin
       .from("categories")
       .select(
-        "id, org_id, nama, tipe, prioritas_default, prioritas_naik, butuh_aset, butuh_foto, bisa_remote, stock_kode",
+        "id, nama, tipe, prioritas_default, prioritas_naik, butuh_aset, butuh_foto, bisa_remote, stock_kode",
       )
       .eq("id", categoryId)
       .eq("aktif", true)
@@ -255,7 +255,7 @@ export async function POST(request: Request) {
       .maybeSingle(),
     admin
       .from("sites")
-      .select("id, org_id, jumlah_user, aktif")
+      .select("id, jumlah_user, aktif")
       .eq("id", siteId)
       .maybeSingle(),
     getRateLimitSetting(),
@@ -271,11 +271,6 @@ export async function POST(request: Request) {
   }
   if (!category || !site || !site.aktif) {
     if (!site || !site.aktif) return jsonError("Site tidak ditemukan atau tidak aktif.", 400);
-    return jsonError("Kategori tidak ditemukan atau tidak aktif.", 400);
-  }
-  // A ticket belongs to the site's organization; a category from another
-  // organization must never be accepted, even if its id is guessed.
-  if (category.org_id !== site.org_id) {
     return jsonError("Kategori tidak ditemukan atau tidak aktif.", 400);
   }
   if (!isPriority(category.prioritas_default)) {
@@ -384,7 +379,6 @@ export async function POST(request: Request) {
   const { data: ticket, error: insertError } = await admin
     .from("tickets")
     .insert({
-      org_id: site.org_id,
       pembuat_id: null,
       pembuat_nama: nama,
       pembuat_kontak: kontak || null,
@@ -421,7 +415,6 @@ export async function POST(request: Request) {
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")
-      .eq("org_id", site.org_id)
       .ilike("nomor_aset", escapedAssetNo)
       .maybeSingle();
     if (!resolvedAnydeskId && registeredAsset?.anydesk_id) {

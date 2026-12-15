@@ -67,14 +67,7 @@ function chain(result: TableResult, onInsert?: (row: unknown) => void) {
   return builder;
 }
 
-const ORG_A = "00000000-0000-4000-8000-000000000001";
-const ORG_B = "99999999-9999-4999-8999-999999999999";
-
-function mockAdmin(options: {
-  siteUsers: number;
-  threshold: number;
-  categoryOrg?: string;
-}) {
+function mockAdmin(options: { siteUsers: number; threshold: number }) {
   const inserted: Array<Record<string, unknown>> = [];
   createAdminClientMock.mockReturnValue({
     from: vi.fn((table: string) => {
@@ -82,7 +75,6 @@ function mockAdmin(options: {
         return chain({
           data: {
             id: CATEGORY_ID,
-            org_id: options.categoryOrg ?? ORG_A,
             nama: "Internet lambat",
             tipe: "insiden",
             prioritas_default: "P2",
@@ -101,12 +93,7 @@ function mockAdmin(options: {
       }
       if (table === "sites") {
         return chain({
-          data: {
-            id: SITE_ID,
-            org_id: ORG_A,
-            jumlah_user: options.siteUsers,
-            aktif: true,
-          },
+          data: { id: SITE_ID, jumlah_user: options.siteUsers, aktif: true },
           error: null,
         });
       }
@@ -229,25 +216,6 @@ describe("public ticket P0 escalation", () => {
     expect(res.status).toBe(201);
     expect(inserted[0]?.prioritas).toBe("P2");
     expect(checkPublicTicketRateLimitMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("stores the site's organization on the ticket", async () => {
-    const inserted = mockAdmin({ siteUsers: 50, threshold: 10 });
-    checkPublicTicketRateLimitMock.mockResolvedValue(allowed);
-
-    await publicTicketPost(publicRequest("1"));
-
-    expect(inserted[0]?.org_id).toBe(ORG_A);
-  });
-
-  it("refuses a category that belongs to another organization", async () => {
-    const inserted = mockAdmin({ siteUsers: 50, threshold: 10, categoryOrg: ORG_B });
-    checkPublicTicketRateLimitMock.mockResolvedValue(allowed);
-
-    const res = await publicTicketPost(publicRequest("1"));
-
-    expect(res.status).toBe(400);
-    expect(inserted).toHaveLength(0);
   });
 
   it("rejects a P0 claim with 429 once the general quota is spent", async () => {

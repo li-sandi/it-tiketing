@@ -36,10 +36,12 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
 
 ## Dibekukan (menunggu putusan Liandi)
 
-- Fondasi org_id: migrasi 0034 (`organizations`, `memberships`, kolom `org_id` di 17 tabel),
-  `lib/org.ts`, filter `org_id` di `lib/data/*`, `lib/settings.ts`, portal publik dan
-  Cek Mandiri. Ada di branch, lulus uji lokal, **tidak** di live. Selama 0034 tidak di
-  live, kode branch ini tidak bisa di-deploy apa adanya (query `org_id` akan gagal).
+- Fondasi org_id dilepas dari kode 15 Des 2026 (izin MIko): filter `org_id` di
+  `lib/data/*`, `lib/settings.ts`, portal publik dan Cek Mandiri dikembalikan, `lib/org.ts`
+  dihapus. Migrasi 0034 dipindah ke `masa-depan-saas-general/0034_organizations_foundation.sql`
+  sebagai arsip. Bukti: replay lokal 0001–0037 tanpa 0034, 144 tes lolos, `next build`
+  dengan env live sukses (sebelumnya gagal `settings.org_id does not exist`), /lapor,
+  /panduan, /login, /status 200 dengan data live.
 
 Non-goals sekarang: SaaS general/billing/signup publik, multi-site aktif
 di luar kebutuhan Terban, AI chatbot, native app, WA bot resmi, CMDB/ERP,

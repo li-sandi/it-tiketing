@@ -62,5 +62,7 @@ Riwayat live: 0021–0026, lima migrasi bernama (setara 0027–0031), 0032, 0033
    menulis heartbeat, alarm menyala 10 menit sesudah migrasi.
 5. **Turnstile setengah jadi** ada di `git stash` laptop, tidak ikut branch.
 
+**Update 15 Des 2026:** risiko 1 sudah ditutup. Ketergantungan `org_id` dilepas dari kode dan 0034 diarsipkan; `next build` dengan env live sukses.
+
 Rekomendasi sebelum PR: keluarkan ketergantungan `org_id` dari kode (lihat usulan F2 berikutnya),
 lalu buka PR kecil per bagian supaya bisa direview.

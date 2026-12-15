@@ -3,7 +3,6 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { CategoryOption } from "@/components/tiket/CategoryGroupSelector";
 import type { Prioritas } from "@/lib/prioritas";
-import { getDefaultOrgId, orgCacheTag } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type CategoryRecord = {
@@ -23,11 +22,10 @@ export type CategoryRecord = {
 
 export async function getActiveCategories({
   includeInternal = false,
-  orgId = getDefaultOrgId(),
-}: { includeInternal?: boolean; orgId?: string } = {}): Promise<CategoryOption[]> {
+}: { includeInternal?: boolean } = {}): Promise<CategoryOption[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("categories", orgCacheTag("categories", orgId));
+  cacheTag("categories");
 
   const admin = createAdminClient();
   let query = admin
@@ -35,7 +33,6 @@ export async function getActiveCategories({
     .select(
       "id, nama, grup, tipe, prioritas_default, prioritas_naik, butuh_aset, butuh_foto, bisa_remote, stock_kode",
     )
-    .eq("org_id", orgId)
     .eq("aktif", true);
 
   if (!includeInternal) {
@@ -50,12 +47,10 @@ export async function getActiveCategories({
   return (data ?? []) as CategoryOption[];
 }
 
-export async function getAllCategories(
-  orgId: string = getDefaultOrgId(),
-): Promise<CategoryRecord[]> {
+export async function getAllCategories(): Promise<CategoryRecord[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("categories", orgCacheTag("categories", orgId));
+  cacheTag("categories");
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -63,7 +58,6 @@ export async function getAllCategories(
     .select(
       "id, nama, grup, tipe, prioritas_default, prioritas_naik, butuh_aset, butuh_foto, bisa_remote, butuh_approval, aktif, stock_kode",
     )
-    .eq("org_id", orgId)
     .order("grup")
     .order("nama");
 
@@ -76,8 +70,7 @@ export async function getAllCategories(
 
 export async function getCategoryById(
   id: string,
-  orgId: string = getDefaultOrgId(),
 ): Promise<CategoryRecord | null> {
-  const categories = await getAllCategories(orgId);
+  const categories = await getAllCategories();
   return categories.find((category) => category.id === id) ?? null;
 }

@@ -31,11 +31,10 @@ function mockSettingsQuery(result: {
   data: Array<{ kunci: string; nilai: unknown }> | null;
   error: { message: string } | null;
 }) {
-  const eq = vi.fn().mockResolvedValue(result);
-  const select = vi.fn().mockReturnValue({ eq });
+  const select = vi.fn().mockResolvedValue(result);
   const from = vi.fn().mockReturnValue({ select });
   createAdminClientMock.mockReturnValue({ from });
-  return { from, select, eq };
+  return { from, select };
 }
 
 describe("lib/settings.ts consolidated settings cache", () => {
@@ -44,7 +43,7 @@ describe("lib/settings.ts consolidated settings cache", () => {
   });
 
   it("queries settings with cacheLife('hours') and cacheTag('settings') and merges overrides", async () => {
-    const { from, select, eq } = mockSettingsQuery({
+    const { from, select } = mockSettingsQuery({
       data: [
         {
           kunci: "feature_flags",
@@ -88,15 +87,8 @@ describe("lib/settings.ts consolidated settings cache", () => {
 
     expect(from).toHaveBeenCalledWith("settings");
     expect(select).toHaveBeenCalledWith("kunci, nilai");
-    expect(eq).toHaveBeenCalledWith(
-      "org_id",
-      "00000000-0000-4000-8000-000000000001",
-    );
     expect(cacheLifeMock).toHaveBeenCalledWith("hours");
-    expect(cacheTagMock).toHaveBeenCalledWith(
-      "settings",
-      "settings:00000000-0000-4000-8000-000000000001",
-    );
+    expect(cacheTagMock).toHaveBeenCalledWith("settings");
   });
 
   it("ignores non-object nilai values and returns fallback for unknown keys", async () => {

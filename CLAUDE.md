@@ -46,9 +46,8 @@ disebut alasannya).
 - Dokumen paket ada di `docs/saas-paket/`. Dokumen SaaS general (paket lama) ada di
   `docs/saas-paket/masa-depan-saas-general/` dan `docs/SAAS_MULTI_TENANT.md`:
   bahan masa depan, **bukan instruksi**.
-- Fondasi org_id (migrasi 0034, `lib/org.ts`, filter `org_id` di `lib/data/*`)
-  sudah ada di branch `claude/project-thread-rd0cen` tetapi **dibekukan**: jangan
-  diterapkan ke live dan jangan diperluas sebelum Liandi memutuskan.
+- Fondasi org_id (migrasi 0034) **dibekukan dan dilepas dari kode**: file migrasinya diarsipkan di
+  `docs/saas-paket/masa-depan-saas-general/`. Jangan dikembalikan sebelum Liandi memutuskan.
 - Migrasi yang sudah di live di luar 0021–0033: 0035 (`close_legacy_policy_escalation`)
   dan 0037 (`lock_postgrest_paths`). 0034 dan 0036 belum.
 - Aturan Next.js di `AGENTS.md` tetap berlaku.

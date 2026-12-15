@@ -84,8 +84,6 @@ function makeChainBuilder(result: { data: unknown; error: { message: string } | 
   return { from, calls };
 }
 
-const DEFAULT_ORG = "00000000-0000-4000-8000-000000000001";
-
 describe("lib/data/* cached reference DAL", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -101,15 +99,11 @@ describe("lib/data/* cached reference DAL", () => {
     expect(publicChain.from).toHaveBeenCalledWith("categories");
     expect(publicChain.calls).toContainEqual({ method: "eq", args: ["aktif", true] });
     expect(publicChain.calls).toContainEqual({
-      method: "eq",
-      args: ["org_id", DEFAULT_ORG],
-    });
-    expect(publicChain.calls).toContainEqual({
       method: "neq",
       args: ["tipe", "internal"],
     });
     expect(cacheLifeMock).toHaveBeenCalledWith("hours");
-    expect(cacheTagMock).toHaveBeenCalledWith("categories", `categories:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("categories");
 
     const staffChain = makeChainBuilder({
       data: [
@@ -149,7 +143,7 @@ describe("lib/data/* cached reference DAL", () => {
     expect(await getActiveSites()).toHaveLength(1);
     expect(activeChain.calls).toContainEqual({ method: "eq", args: ["aktif", true] });
     expect(cacheLifeMock).toHaveBeenCalledWith("hours");
-    expect(cacheTagMock).toHaveBeenCalledWith("sites", `sites:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("sites");
 
     makeChainBuilder({
       data: [
@@ -176,7 +170,7 @@ describe("lib/data/* cached reference DAL", () => {
     expect(stocks).toHaveLength(1);
     expect(chain.from).toHaveBeenCalledWith("inventory_stocks");
     expect(cacheLifeMock).toHaveBeenCalledWith("minutes");
-    expect(cacheTagMock).toHaveBeenCalledWith("stocks", `stocks:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("stocks");
     expect(await getStockByKode("ssd_256")).toMatchObject({ id: "st-1" });
     expect(await getStockByKode("missing")).toBeNull();
 
@@ -201,7 +195,7 @@ describe("lib/data/* cached reference DAL", () => {
     });
     expect(pubChain.calls).toContainEqual({ method: "limit", args: [100] });
     expect(cacheLifeMock).toHaveBeenCalledWith("hours");
-    expect(cacheTagMock).toHaveBeenCalledWith("wiki", `wiki:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("wiki");
 
     const staffChain = makeChainBuilder({
       data: [
@@ -235,7 +229,7 @@ describe("lib/data/* cached reference DAL", () => {
       method: "eq",
       args: ["is_internal", false],
     });
-    expect(cacheTagMock).toHaveBeenCalledWith("wiki", `wiki:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("wiki");
 
     makeChainBuilder({ data: null, error: { message: "wiki err" } });
     await expect(getWikiArticles()).rejects.toThrow(/wiki err/);
@@ -254,7 +248,7 @@ describe("lib/data/* cached reference DAL", () => {
     expect(await getAssetsList()).toHaveLength(1);
     expect(assetsChain.from).toHaveBeenCalledWith("assets");
     expect(cacheLifeMock).toHaveBeenCalledWith("minutes");
-    expect(cacheTagMock).toHaveBeenCalledWith("assets", `assets:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("assets");
 
     const itChain = makeChainBuilder({
       data: [{ id: "u-1", nama: "Teknisi A" }],
@@ -262,11 +256,7 @@ describe("lib/data/* cached reference DAL", () => {
     });
     expect(await getItStaffList()).toHaveLength(1);
     expect(itChain.calls).toContainEqual({ method: "eq", args: ["peran", "it"] });
-    expect(itChain.calls).toContainEqual({
-      method: "eq",
-      args: ["memberships.org_id", DEFAULT_ORG],
-    });
-    expect(cacheTagMock).toHaveBeenCalledWith("users", `users:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("users");
 
     const usersChain = makeChainBuilder({
       data: [{ id: "u-1", nama: "Teknisi A", peran: "it" }],
@@ -289,7 +279,7 @@ describe("lib/data/* cached reference DAL", () => {
       method: "gte",
       args: ["tanggal", "2026-11-26"],
     });
-    expect(cacheTagMock).toHaveBeenCalledWith("schedule", `schedule:${DEFAULT_ORG}`);
+    expect(cacheTagMock).toHaveBeenCalledWith("schedule");
 
     makeChainBuilder({ data: null, error: { message: "sched err" } });
     await expect(getUpcomingSlemanSchedule("2026-11-26")).rejects.toThrow(
