@@ -75,7 +75,7 @@ async function AntrianContent() {
   ]);
 
   // Tiket cek hardware yang masuk di luar jam kerja baru masuk antrian pada
-  // jam kerja berikutnya (lihat migrasi 0038).
+  // jam kerja berikutnya (lihat migrasi 0039).
   const now = new Date();
   const readyQueue = (queue ?? []).filter(
     (ticket) => !isMenungguJamKerja(ticket.antri_mulai, now),

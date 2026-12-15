@@ -126,6 +126,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
         }
         await pickCategory(browser, { id: meta.photoCategoryId });
         await browser.fillInput("#public-name", "Budi Pelapor");
+        await browser.fillInput("#public-employee-id", "DB250102183");
         await browser.fillInput("#public-contact", "081234567890");
         await browser.fillInput(
           "#public-description",

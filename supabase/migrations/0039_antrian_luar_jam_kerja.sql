@@ -1,4 +1,4 @@
--- 0038: Aturan antrian tiket di luar jam kerja (08.00-17.00 WIB).
+-- 0039: Aturan antrian tiket di luar jam kerja (08.00-17.00 WIB).
 --
 -- - Tiket yang bisa ditangani remote/internet tetap langsung masuk antrian.
 -- - Tiket yang butuh cek hardware (kategori wajib nomor aset, dan kategorinya

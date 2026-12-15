@@ -1,4 +1,4 @@
-// Aturan antrian di luar jam kerja (migrasi 0038).
+// Aturan antrian di luar jam kerja (migrasi 0039).
 //
 // Database adalah sumber kebenaran: trigger `trg_tunda_antrian_luar_jam_kerja`
 // mengisi `tickets.antri_mulai`. Fungsi di sini meniru aturan yang sama untuk

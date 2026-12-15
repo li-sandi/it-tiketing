@@ -6,11 +6,22 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ## [2026-12-15] — Antrian tiket di luar jam kerja
 
-- `supabase/migrations/0038_antrian_luar_jam_kerja.sql`: kolom `tickets.antri_mulai`, fungsi `mulai_jam_kerja_berikutnya_wib()`, dan trigger `trg_tunda_antrian_luar_jam_kerja`. Tiket yang butuh cek hardware (kategori wajib nomor aset, dan kategorinya tidak bisa remote atau pelapor memilih onsite) yang masuk di luar 08.00–17.00 WIB, akhir pekan, atau hari libur ditahan sampai jam kerja berikutnya. Batas SLA respon/resolusi dihitung dari waktu itu. Tiket remote/internet tidak berubah. `settings.working_hours` mendapat `jam_mulai`/`jam_selesai` (default 08:00/17:00).
+- `supabase/migrations/0039_antrian_luar_jam_kerja.sql`: kolom `tickets.antri_mulai`, fungsi `mulai_jam_kerja_berikutnya_wib()`, dan trigger `trg_tunda_antrian_luar_jam_kerja`. Tiket yang butuh cek hardware (kategori wajib nomor aset, dan kategorinya tidak bisa remote atau pelapor memilih onsite) yang masuk di luar 08.00–17.00 WIB, akhir pekan, atau hari libur ditahan sampai jam kerja berikutnya. Batas SLA respon/resolusi dihitung dari waktu itu. Tiket remote/internet tidak berubah. `settings.working_hours` mendapat `jam_mulai`/`jam_selesai` (default 08:00/17:00).
 - `lib/antrian-jam-kerja.ts` (baru): aturan yang sama di TypeScript untuk tampilan.
 - Antrian IT: bagian baru "Masuk Antrian Hari Kerja Berikutnya" (tanpa ambil cepat). Antrian Baru hanya berisi tiket yang sudah boleh dikerjakan.
 - Notifikasi Telegram tiket baru menyebut kapan tiket hardware masuk antrian. Halaman status pelapor menampilkan kapan tim IT mulai menangani.
 - Tes: `lib/__tests__/antrian-jam-kerja.test.ts` (13 tes, lolos TZ Asia/Jakarta dan UTC). Trigger diuji di Postgres 16 lokal (12 skenario).
+
+## [2026-12-15] — ID karyawan wajib di form Lapor
+
+- Migrasi `0038_ticket_employee_id.sql`: kolom `tickets.pembuat_id_karyawan` dengan check format `DB` + 9 angka (bulan 01–12) + grant SELECT kolom ke `authenticated` (mengikuti pola grant per kolom dari 0037).
+- `lib/karyawan.ts`: `normalizeEmployeeId` (huruf besar, buang spasi/tanda hubung, tambah `DB` bila hanya 9 angka) dan `isValidEmployeeId`. Tidak dicocokkan ke daftar karyawan (keputusan Miko).
+- `/api/tiket/publik`: `idKaryawan` wajib dan harus lolos format, disimpan dalam bentuk baku ke `pembuat_id_karyawan`.
+- `PublicTicketForm`: isian "ID karyawan" di samping nama (desktop) / di bawahnya (HP), validasi dengan pesan di bawah isian.
+- Detail tiket (staf/approver) dan notifikasi Telegram tiket baru menampilkan ID karyawan.
+- Tes: semua pembuat form tiket publik di tes unit/e2e ikut mengirim `idKaryawan`.
+
+---
 
 ## [2026-12-15] — Halaman publik ramah karyawan awam
 

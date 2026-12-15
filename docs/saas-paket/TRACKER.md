@@ -35,8 +35,8 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
     dibangun: perlu putusan kanal notifikasi + cara kirim (bot grup/robot webhook atau API
     perusahaan) dan cek biaya dulu.
 - [ ] Permintaan MIko 15 Des 2026: antrian di luar jam kerja (tiket hardware ditunda ke jam
-      kerja berikutnya, remote tetap langsung). Migrasi 0038 + `lib/antrian-jam-kerja.ts`,
-      branch `feat/antrian-luar-jam-kerja`. **Belum live**: tunggu merge, migrasi 0038 harus
+      kerja berikutnya, remote tetap langsung). Migrasi 0039 + `lib/antrian-jam-kerja.ts`,
+      branch `feat/antrian-luar-jam-kerja`. **Belum live**: tunggu merge, migrasi 0039 harus
       diterapkan sebelum app di-deploy.
 - [ ] F4 Kepemilikan/alur putus/fitur dari data: approval bergerak,
       reopen/serah-terima, stok alarm/reservasi, restore drill, QR ruangan

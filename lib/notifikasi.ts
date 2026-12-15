@@ -158,7 +158,7 @@ async function loadTicket(ticketId: string) {
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
     .select(
-      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode, antri_mulai",
+      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode, antri_mulai",
     )
     .eq("id", ticketId)
     .maybeSingle();
@@ -199,6 +199,14 @@ function staffRecipients(
         typeof row.telegram_id === "string" && row.telegram_id.length > 0,
     )
     .map(({ id, nama, telegram_id }) => ({ id, nama, telegram_id }));
+}
+
+type LoadedTicket = NonNullable<Awaited<ReturnType<typeof loadTicket>>>;
+
+function reporterLabel(data: LoadedTicket) {
+  const nama = data.requester?.nama ?? data.ticket.pembuat_nama ?? "-";
+  const idKaryawan = data.ticket.pembuat_id_karyawan;
+  return idKaryawan ? `${nama} (ID ${idKaryawan})` : nama;
 }
 
 function formatFailures(result: DeliveryResult) {
@@ -330,7 +338,7 @@ export async function notifTiketBaru(ticketId: string) {
 ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "-")}
 Site: ${escapeHtml(data.site?.nama ?? "-")}
 ${assignmentLine}
-Dari: ${escapeHtml(data.requester?.nama ?? data.ticket.pembuat_nama ?? "-")}
+Dari: ${escapeHtml(reporterLabel(data))}
 Penanganan: ${escapeHtml(data.ticket.penanganan)}
 ${deadlineLine}${procurementLine}${deferredLine}
 
@@ -365,7 +373,7 @@ export async function notifP0Broadcast(ticketId: string) {
   const message = `🚨 <b>TIKET PRIORITAS P0 BARU</b>
 ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "-")}
 Site: ${escapeHtml(data.site?.nama ?? "-")}
-Dari: ${escapeHtml(data.requester?.nama ?? data.ticket.pembuat_nama ?? "-")}
+Dari: ${escapeHtml(reporterLabel(data))}
 
 ${compactDescription(data.ticket.deskripsi)}
 
@@ -555,7 +563,7 @@ export async function notifApprovalDiperlukan(ticketId: string) {
       : "";
   const message = `📝 <b>Persetujuan GA/Admin Diperlukan</b>
 ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "-")}
-Pemohon: ${escapeHtml(data.requester?.nama ?? data.ticket.pembuat_nama ?? "-")}${stockInfoLine}
+Pemohon: ${escapeHtml(reporterLabel(data))}${stockInfoLine}
 
 ${compactDescription(data.ticket.deskripsi)}
 
