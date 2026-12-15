@@ -14,6 +14,7 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 - `app/api/cron/sla-check` dan `auto-close` mencatat heartbeat sukses/gagal (`lib/cron-heartbeat.ts`).
 - `.github/workflows/sla-check.yml` — jadwal dihapus, tinggal pemicu manual sebagai cadangan.
 - `supabase/migrations/0037_lock_postgrest_paths.sql` (F2-2) — anon tidak bisa menulis tabel apa pun lewat PostgREST, TRUNCATE dicabut dari klien, DELETE dari authenticated dicabut kecuali `push_subscriptions`, kolom `tickets.akses_token` tidak bisa dibaca klien, dan policy lama berperan `public` dipersempit ke authenticated (dua yang longgar dihapus).
+- `lib/ilike.ts` (F2-5) — satu helper escape ILIKE untuk enam lokasi pencarian nomor aset, plus tes regresi yang gagal kalau ada `.ilike()` baru tanpa escape.
 - `supabase/tests/postgrest_lockdown.sql` + job CI `database` — uji per peran (anon, user, GA, IT) yang dijalankan sesudah replay semua migrasi.
 
 ---

@@ -1,6 +1,6 @@
 # Rencana F2: fondasi yang bisa dipercaya
 
-Status: disetujui MIko 14 Des 2026. F2-1 dikerjakan di migrasi 0036 (uji lokal lulus, belum diterapkan ke live). Celah peran dari cek live ditutup di migrasi 0035 (sudah di live). F2-2 dikerjakan di migrasi 0037 + `supabase/tests/postgrest_lockdown.sql` (uji lokal lulus, sudah di live 15 Des 2026).
+Status: disetujui MIko 14 Des 2026. F2-1 dikerjakan di migrasi 0036 (uji lokal lulus, belum diterapkan ke live). Celah peran dari cek live ditutup di migrasi 0035 (sudah di live). F2-2 dikerjakan di migrasi 0037 + `supabase/tests/postgrest_lockdown.sql` (uji lokal lulus, sudah di live 15 Des 2026). F2-5 selesai: `lib/ilike.ts` + `lib/__tests__/ilike.test.ts`, dicek juga lewat PostgREST lokal.
 
 Multi-tenant (S1) dijeda di titik aman: migrasi 0034 dan bagian pertama langkah 2 ada di branch yang sama, belum diterapkan ke live. Kalau F2 di-merge duluan ke `main`, branch PR F2 dibuat dari `main` agar tidak membawa kode multi-tenant.
 
