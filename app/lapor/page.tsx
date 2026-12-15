@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import PublicHeader from "@/components/layout/PublicHeader";
+import ItQueueSummary from "@/components/public/ItQueueSummary";
 import PublicTicketForm from "@/components/tiket/PublicTicketForm";
 import { getActiveCategories } from "@/lib/data/categories";
 import { getActiveSites } from "@/lib/data/sites";
@@ -93,6 +94,10 @@ export default function PublicReportPage() {
               khusus untuk memantau perkembangan penanganan.
             </p>
           </div>
+
+          <Suspense fallback={null}>
+            <ItQueueSummary />
+          </Suspense>
 
           <Suspense fallback={<LaporFormSkeleton />}>
             <PublicReportFormLoader />
