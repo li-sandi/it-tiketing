@@ -4,6 +4,14 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Antrian tiket di luar jam kerja
+
+- `supabase/migrations/0038_antrian_luar_jam_kerja.sql`: kolom `tickets.antri_mulai`, fungsi `mulai_jam_kerja_berikutnya_wib()`, dan trigger `trg_tunda_antrian_luar_jam_kerja`. Tiket yang butuh cek hardware (kategori wajib nomor aset, dan kategorinya tidak bisa remote atau pelapor memilih onsite) yang masuk di luar 08.00–17.00 WIB, akhir pekan, atau hari libur ditahan sampai jam kerja berikutnya. Batas SLA respon/resolusi dihitung dari waktu itu. Tiket remote/internet tidak berubah. `settings.working_hours` mendapat `jam_mulai`/`jam_selesai` (default 08:00/17:00).
+- `lib/antrian-jam-kerja.ts` (baru): aturan yang sama di TypeScript untuk tampilan.
+- Antrian IT: bagian baru "Masuk Antrian Hari Kerja Berikutnya" (tanpa ambil cepat). Antrian Baru hanya berisi tiket yang sudah boleh dikerjakan.
+- Notifikasi Telegram tiket baru menyebut kapan tiket hardware masuk antrian. Halaman status pelapor menampilkan kapan tim IT mulai menangani.
+- Tes: `lib/__tests__/antrian-jam-kerja.test.ts` (13 tes, lolos TZ Asia/Jakarta dan UTC). Trigger diuji di Postgres 16 lokal (12 skenario).
+
 ## [2026-12-15] — Halaman publik ramah karyawan awam
 
 - `components/tiket/CategoryGroupSelector.tsx`: pemilih kategori dua langkah (tombol kelompok berbahasa awam, lalu radio kategori). Dropdown dan kode prioritas dihapus dari tampilan pelapor.

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { formatAntriMulai, isMenungguJamKerja } from "@/lib/antrian-jam-kerja";
 import { sendNotificationEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, kirimPesan } from "@/lib/telegram";
@@ -157,7 +158,7 @@ async function loadTicket(ticketId: string) {
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
     .select(
-      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode",
+      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode, antri_mulai",
     )
     .eq("id", ticketId)
     .maybeSingle();
@@ -321,13 +322,17 @@ export async function notifTiketBaru(ticketId: string) {
     data.ticket.status === "menunggu_pengadaan"
       ? `\n📦 <b>Stok sparepart (${escapeHtml(data.ticket.stock_kode ?? "-")}) habis</b> — status otomatis Menunggu Pengadaan (estimasi: ${escapeHtml(data.ticket.estimasi_pengadaan ?? "bulan depan")}).`
       : "";
+  const deferredLine =
+    data.ticket.antri_mulai && isMenungguJamKerja(data.ticket.antri_mulai)
+    ? `\n🕗 <b>Butuh cek hardware, masuk di luar jam kerja</b> — masuk antrian ${escapeHtml(formatAntriMulai(data.ticket.antri_mulai))}.`
+    : "";
   const message = `${emoji} <b>Tiket Baru ${escapeHtml(data.ticket.prioritas)}</b>
 ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "-")}
 Site: ${escapeHtml(data.site?.nama ?? "-")}
 ${assignmentLine}
 Dari: ${escapeHtml(data.requester?.nama ?? data.ticket.pembuat_nama ?? "-")}
 Penanganan: ${escapeHtml(data.ticket.penanganan)}
-${deadlineLine}${procurementLine}
+${deadlineLine}${procurementLine}${deferredLine}
 
 ${compactDescription(data.ticket.deskripsi)}
 

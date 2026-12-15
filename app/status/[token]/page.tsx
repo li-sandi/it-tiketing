@@ -62,7 +62,7 @@ async function PublicTicketStatusLoader({
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
     .select(
-      "id, nomor_tiket, status, prioritas, prioritas_awal, aging_level, approval_status, estimasi_pengadaan, stock_kode, kunjungan_pada, deskripsi, penanganan, site_id, category_id, it_id, dibuat_pada, selesai_pada, poin_kesulitan, catatan_solusi, rating",
+      "id, nomor_tiket, status, prioritas, prioritas_awal, aging_level, approval_status, estimasi_pengadaan, stock_kode, kunjungan_pada, antri_mulai, deskripsi, penanganan, site_id, category_id, it_id, dibuat_pada, selesai_pada, poin_kesulitan, catatan_solusi, rating",
     )
     .eq("akses_token", token)
     .maybeSingle();
@@ -201,6 +201,7 @@ async function PublicTicketStatusLoader({
       estimasi_pengadaan: ticket.estimasi_pengadaan,
       stock_kode: ticket.stock_kode,
       kunjungan_pada: ticket.kunjungan_pada,
+      antri_mulai: ticket.antri_mulai,
       deskripsi: ticket.deskripsi,
       penanganan: ticket.penanganan,
       dibuat_pada: ticket.dibuat_pada,
