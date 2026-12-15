@@ -4,6 +4,12 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Admin ganti kata sandi user
+
+- Tombol **Ganti sandi** di Kelola User (`components/admin/UserTable.tsx`).
+- API `POST /api/admin/users/[id]/password`: khusus admin, cek origin, 8–72 karakter, lewat Supabase Auth admin, dicatat di `admin_audit_logs` tanpa kata sandi.
+- Tes: `lib/__tests__/admin-user-password.test.ts` (5 tes).
+
 ## [2026-12-15] — F2-1 cron SLA + tutup celah peran
 
 ### Keamanan (Security)
