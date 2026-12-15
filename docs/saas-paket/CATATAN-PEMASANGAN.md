@@ -1,23 +1,24 @@
-# Catatan pemasangan paket skill
+# Catatan pemasangan paket
 
-Paket ini dipasang ke repo yang sudah ada (`li-sandi/it-tiketing`), bukan ke repo
-SaaS baru seperti yang diasumsikan README paket. Skill di `.claude/skills/` dipakai
-sebagai pagar kerja F2 (lihat `docs/F2_FONDASI.md`).
+Scope berlaku: **sistem internal IT+GA Debito site Terban dulu**, bukan SaaS general
+(koreksi Liandi 15 Des 2026, `00-KOREKSI-SCOPE.md`). Roadmap F0–F4 internal; F5 super app
+hanya sesudah F0–F4 terbukti dan punya PRD sendiri.
 
-Yang tidak dipasang apa adanya:
+Yang terpasang (paket `paket-claude-code-debito-terban.zip`, 15 Des 2026):
 
-- `CLAUDE.md` paket dipasang di root atas OK MIko (15 Des 2026), dengan catatan pembuka soal perbedaan di bawah.
-- `.env.example` paket. Repo sudah punya versi yang lebih lengkap; hanya nama
-  `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` yang ditambahkan (tanpa nilai).
+- `CLAUDE.md` di root, dengan path dokumen disesuaikan ke `docs/saas-paket/` dan
+  bagian "Status repo ini".
+- 12 skill di `.claude/skills/`. Skill `saas-multitenancy` dari paket lama dihapus.
+- `docs/saas-paket/00–04`, `TRACKER.md`, `MANIFEST.md`, `PROMPT-FASE-0.md`,
+  `README-CARA-PASANG.md`.
+- `.env.example` repo tidak ditimpa (lebih lengkap); nama `TURNSTILE_SITE_KEY` dan
+  `TURNSTILE_SECRET_KEY` sudah ada di sana tanpa nilai.
 
-Perbedaan paket dengan kondisi repo sekarang:
+Bahan masa depan, **bukan instruksi kerja**:
 
-| Paket | Repo sekarang |
-|---|---|
-| Repo baru bersih, data Debito tidak dimigrasi | Repo existing; Debito jadi org default `debito-jogja` |
-| Kolom `organization_id` | Kolom `org_id` (migrasi 0034, belum di live) |
-| URL `/o/[slug]/...` | Belum ada routing org; org default via `DEFAULT_ORG_ID` |
-| Peran owner/admin/agent/requester | Peran user/it/ga/admin |
-| Fase 0–6 (Fase 0 = P0 + kerangka tenant) | F0–F4 internal dulu, lalu S1–S4 SaaS |
+- `docs/saas-paket/masa-depan-saas-general/` — paket SaaS general 14 Des 2026 (flow, PRD,
+  ERD, tracker lama).
+- `docs/SAAS_MULTI_TENANT.md` — rencana multi-tenant 7 langkah.
 
-Keputusan repo baru vs lanjut repo ini masih tercatat "MENUNGGU LIANDI" di PRD §6.
+Status kode yang terlanjur dibuat untuk arah SaaS: lihat bagian "Dibekukan" di
+`TRACKER.md`.

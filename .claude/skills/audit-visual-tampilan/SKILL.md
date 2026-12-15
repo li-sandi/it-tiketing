@@ -14,7 +14,7 @@ Verifikasi kode saja tidak cukup untuk mengklaim tampilan beres.
   keterbacaan, kontras, overflow horizontal, tombol terpotong, panel basi,
   angka yang tidak selaras antar bagian.
 - Halaman wajib proyek ini: daftar/masuk, onboarding, lapor publik, status
-  token, antrian, detail tiket, dashboard, pengaturan, billing, harga.
+  token, antrian, detail tiket, dashboard, pengaturan.
   Pelapor publik mayoritas dari HP — halaman lapor/status mobile adalah
   yang paling menentukan.
 - Temuan tampilan dirujuk ke bukti visual (screenshot + lokasi), diperbaiki,

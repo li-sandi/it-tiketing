@@ -7,8 +7,8 @@ description: Pengembangan backend Supabase — Postgres, Auth, Storage, Row Leve
 
 Adaptasi Paijo untuk proyek ini. Pasangan wajib: `saas-multitenancy`.
 
-- RLS aktif di semua tabel tenant, policy per operasi berbasis keanggotaan.
-  Policy ditulis eksplisit dan dites; `using (true)` pada tabel tenant dilarang.
+- RLS aktif di semua tabel, policy per operasi berbasis peran/site.
+  Policy ditulis eksplisit dan dites; `using (true)` pada tabel berisi data internal dilarang.
 - Fungsi helper policy (`is_member`, `has_role`) satu sumber, `security
   definer` hanya bila perlu dan dengan `search_path` terkunci.
 - Di fungsi PL/pgSQL `RETURNS TABLE`, jangan rujuk nama kolom OUT secara
@@ -22,7 +22,7 @@ Adaptasi Paijo untuk proyek ini. Pasangan wajib: `saas-multitenancy`.
 - RPC `security definer` adalah permukaan publik: validasi organisasi+peran
   di dalam fungsi, jangan percaya parameter organisasi dari pemanggil.
 - Storage: bucket privat, path per organisasi, policy storage, signed URL
-  umur pendek. Bucket publik untuk lampiran tenant dilarang.
+  umur pendek. Bucket publik untuk lampiran dilarang.
 - Cabut grant yang tidak perlu: revoke dari `public, anon` untuk mencapai
   "authenticated saja" — revoke PUBLIC saja tidak menghapus grant anon eksplisit.
 - Verifikasi RLS/grant terhadap DB uji dengan skrip yang hasilnya dicatat,

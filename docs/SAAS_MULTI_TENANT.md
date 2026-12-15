@@ -1,3 +1,5 @@
+> **Bahan masa depan, bukan instruksi kerja.** Sejak koreksi scope 15 Des 2026 proyek ini sistem internal Debito Terban (`docs/saas-paket/00-KOREKSI-SCOPE.md`). Migrasi 0034 dan kode org_id dibekukan: jangan diterapkan ke live atau diperluas sebelum Liandi memutuskan.
+
 # Rencana multi-tenant (Fase 1)
 
 Dokumen kerja untuk Fase 1 roadmap SaaS: fondasi multi-tenant. Setiap langkah dibuat kecil, bisa di-review sendiri, dan diuji dulu di Supabase lokal sebelum menyentuh project live.

@@ -1,6 +1,6 @@
 ---
 name: e2e-testing-pro
-description: Pengujian end-to-end perjalanan kritis dengan Playwright di CI — isolasi tenant, jalur publik, billing limits, onboarding — tanpa flakiness dan tanpa bergantung data produksi. Pakai untuk suite tes dan gerbang fase.
+description: Pengujian end-to-end perjalanan kritis dengan Playwright di CI — isolasi peran/site, jalur publik, adopsi Terban — tanpa flakiness dan tanpa bergantung data produksi. Pakai untuk suite tes dan gerbang fase.
 ---
 
 # E2E Testing Pro
@@ -8,17 +8,17 @@ description: Pengujian end-to-end perjalanan kritis dengan Playwright di CI — 
 Adaptasi Paijo untuk proyek ini.
 
 Perjalanan kritis yang wajib teruji end-to-end di CI:
-1. Daftar → verifikasi email → buat organisasi → undang agent → tiket
+1. Admin buat/undang akun → karyawan Terban tiket
    pertama via QR lapor → agent claim → balas → selesai → rating.
 2. Pelapor publik: lapor tanpa akun → token status → komentar → lampiran;
-   catatan internal tidak tampil; token tenant lain ditolak.
-3. Isolasi tenant: matriks PRD §9.1 (API + PostgREST langsung + anon).
-4. Batas paket di server, trial habis → tenggang, aktivasi manual.
+   catatan internal tidak tampil; token tiket lain ditolak.
+3. Isolasi peran/site: API + PostgREST langsung + anon tidak bisa melampaui hak.
+4. Approval GA menggerakkan tiket; reopen/serah-terima bekerja.
 5. Import Excel baris rusak → laporan; import ulang idempoten.
-6. Cron mati → alarm; notifikasi tidak ke kanal tenant lain.
+6. Cron mati → alarm; notifikasi ke kanal tim yang benar.
 
 Aturan suite:
-- Data uji dibuat+ dibersihkan suite sendiri (tenant dummy), tidak pernah
+- Data uji dibuat+dibersihkan suite sendiri (akun/site dummy), tidak pernah
   data produksi/pelanggan. Fixture di dalam repo.
 - Tes deterministik: waktu dikendalikan/direlatifkan terhadap jam nyata,
   bukan tanggal tetap yang jadi bom waktu. Lolos TZ Asia/Jakarta + UTC.

@@ -1,21 +1,46 @@
-# Tracker — SaaS Multi-Tenant IT+GA Ticketing
+# Tracker — IT Ticketing Debito Terban
 
-Perbarui file ini setiap langkah selesai: centang, tulis bukti (PR/tes/
-screenshot), dan sebutkan langkah berikutnya. Jangan centang tanpa bukti.
+Perbarui tiap langkah selesai: centang + bukti (PR/tes/screenshot) +
+langkah berikutnya. Jangan centang tanpa bukti.
 
-- [ ] Fase 0 — Gerbang fondasi + kerangka tenant
-  - [ ] Rencana Fase 0 disetujui Liandi
-  - [ ] Skema organizations/memberships/peran + RLS + FK komposit
-  - [ ] Matriks isolasi tenant otomatis hijau di CI
-  - [ ] Lima P0 tertutup dengan tes regresi (PRD §3, §9.1–9.3)
-  - [ ] Cron + heartbeat + alarm terbukti (simulasi cron mati)
-- [ ] Fase 1 — Akun, organisasi, onboarding (daftar→tiket pertama tanpa dashboard Supabase)
-- [ ] Fase 2 — Tiketing inti + jalur publik /o/[slug]/lapor + token status + insiden massal
-- [ ] Fase 3 — Aset, stok, approval, kredensial remote, dashboard, KB SOP, notifikasi 1 kanal
-- [ ] Fase 4 — Import/ekspor, billing manual, batas paket, trial→tenggang→hapus tenant
-- [ ] Fase 5 — Kesiapan jualan: landing/harga, privasi+syarat, backup+restore drill, alarm
-- [ ] Fase 6 — Pilot tertutup 3–5 tenant, ukur adopsi, nilai kriteria sukses PRD §11
+Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026,
+`00-KOREKSI-SCOPE.md`). Bukan SaaS general.
 
-Gerbang yang tidak boleh dilompati: signup publik hanya sesudah Fase 0 lolos
-+ pilot terbukti + instruksi Liandi. Keputusan MENUNGGU LIANDI (PRD §6)
-dijawab sebelum fase yang bergantung padanya dimulai.
+- [ ] F0 Rekonsiliasi docs=kode=live sampai 0033, env lengkap, verify-rls tercatat
+  - Sebagian: migrasi 0001–0033 bisa di-replay di database lokal kosong (commit 343b6ea).
+    Live hanya mencatat 0021–0033 di riwayat migrasi; 0001–0020 dibuat di luar riwayat.
+  - Ditemukan policy lama di live di luar migrasi (role `public`); sudah ditutup/dipersempit
+    oleh 0035 dan 0037 (lihat F2).
+- [ ] F1 Baseline adopsi Terban 1 minggu (sistem vs WA/lisan) — belum mulai
+- [ ] F2 Fondasi P0 (branch `claude/project-thread-rd0cen`, belum PR, belum merge)
+  - [x] Tutup eskalasi peran: user login bisa jadi admin lewat PostgREST.
+        Migrasi 0035, **live 15 Des 2026** (`close_legacy_policy_escalation`).
+        Bukti: query live 4 policy lama = 0, trigger penjaga ada, grant tulis `users` = none.
+  - [x] Cabut PostgREST langsung (F2-2). Migrasi 0037, **live 15 Des 2026**
+        (`lock_postgrest_paths`). Bukti: `supabase/tests/postgrest_lockdown.sql` 31 cek lolos
+        di lokal; di live anon tanpa hak tulis, DELETE authenticated hanya `push_subscriptions`,
+        `akses_token` tertutup, 0 policy role `public`.
+  - [x] Wildcard nomor aset (F2-5): `lib/ilike.ts` + `lib/__tests__/ilike.test.ts`,
+        dicek juga lewat PostgREST lokal. Ikut live saat app di-deploy.
+  - [x] Rate limit Cek Mandiri + anggaran Gemini, IP tepercaya, P0 publik tidak membuka
+        kuota darurat (commit 794033f). Ikut live saat app di-deploy.
+  - [ ] Cron SLA + heartbeat/alarm (F2-1): migrasi 0036 + `lib/cron-heartbeat.ts`, lulus
+        uji lokal. **Belum live**: butuh 4 secret di Supabase Vault dan deploy app.
+  - [ ] Anti-banjir publik Turnstile (F2-3): setengah jadi, disimpan di `git stash`
+        lokal laptop ("WIP F2-3 Turnstile"), belum di-commit.
+  - [ ] Insiden massal (F2-4) + hitung prioritas tiket user login di server — belum mulai.
+- [ ] F3 Komentar token publik + kanal notifikasi dipangkas jadi terbukti dibaca
+- [ ] F4 Kepemilikan/alur putus/fitur dari data: approval bergerak,
+      reopen/serah-terima, stok alarm/reservasi, restore drill, QR ruangan
+- [ ] F5 Super app IT+GA Terban — hanya sesudah F0–F4 terbukti + PRD sendiri
+
+## Dibekukan (menunggu putusan Liandi)
+
+- Fondasi org_id: migrasi 0034 (`organizations`, `memberships`, kolom `org_id` di 17 tabel),
+  `lib/org.ts`, filter `org_id` di `lib/data/*`, `lib/settings.ts`, portal publik dan
+  Cek Mandiri. Ada di branch, lulus uji lokal, **tidak** di live. Selama 0034 tidak di
+  live, kode branch ini tidak bisa di-deploy apa adanya (query `org_id` akan gagal).
+
+Non-goals sekarang: SaaS general/billing/signup publik, multi-site aktif
+di luar kebutuhan Terban, AI chatbot, native app, WA bot resmi, CMDB/ERP,
+gamifikasi. Merge hanya instruksi Liandi.
