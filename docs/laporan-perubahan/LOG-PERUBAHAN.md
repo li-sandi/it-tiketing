@@ -4,6 +4,21 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 
 ---
 
+## 15 Desember 2026: Form lapor wajib mengisi ID karyawan
+
+**Status:** belum aktif. Menunggu izin Miko untuk digabung, lalu satu perubahan kecil di database live (menambah tempat penyimpanan ID karyawan).
+
+- **Apa yang berubah:** di form Lapor sekarang ada isian **ID karyawan** yang wajib diisi. Di komputer letaknya di samping kolom nama, di HP di bawahnya. Tim IT bisa melihat ID ini di halaman detail tiket dan di pesan pemberitahuan tiket baru.
+- **Kenapa:** permintaan Miko, supaya setiap pelapor tanpa akun bisa dikenali dengan pasti. Nama saja bisa kembar atau salah tulis.
+- **Dampak untuk kantor:** pelapor perlu tahu ID karyawannya (misalnya dari kartu karyawan). Kalau ID kosong atau berisi spasi/simbol aneh, form menolak dengan pesan yang jelas tepat di bawah isian. Tiket lama tidak terpengaruh. Form untuk karyawan yang punya akun tidak berubah, karena identitas mereka sudah diketahui dari akunnya.
+- **Bukti uji:**
+  - 149 tes otomatis lolos (zona waktu Jakarta dan UTC).
+  - Uji coba di database lokal (bukan database kantor): tiket uji TKT-20261215-0003 tersimpan dengan ID karyawan "EMP-01". Kiriman tanpa ID ditolak oleh server.
+  - Screenshot HP dan desktop ada di folder `docs/laporan-perubahan/bukti/2026-12-15-id-karyawan/`.
+- **Langkah berikutnya:** setelah Miko setuju, perubahan database dijalankan di live dulu, baru kode digabung, supaya form tidak error.
+
+---
+
 ## 15 Desember 2026: Halaman lapor dan status tiket dibuat lebih mudah untuk karyawan awam
 
 **Status:** sudah aktif di server utama (https://it-tiketing.vercel.app) sejak 15 Desember 2026 sore. Digabung atas instruksi Miko, dan pemasangan berhasil.

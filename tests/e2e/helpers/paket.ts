@@ -958,6 +958,7 @@ export async function createPublicTicket(
 
   const form = new FormData();
   form.set("nama", options.nama ?? "Pelapor E2E");
+  form.set("idKaryawan", "EMP-001");
   form.set("kontak", options.kontak ?? "081234567890");
   form.set("siteId", meta.siteId);
   form.set("categoryId", categoryId);

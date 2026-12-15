@@ -41,6 +41,7 @@ export default function PublicTicketForm({
   const router = useRouter();
   const singleSite = sites.length === 1 ? sites[0] : null;
   const [nama, setNama] = useState("");
+  const [idKaryawan, setIdKaryawan] = useState("");
   const [kontak, setKontak] = useState("");
   const [siteId, setSiteId] = useState(singleSite?.id ?? "");
   const [categoryId, setCategoryId] = useState("");
@@ -68,6 +69,7 @@ export default function PublicTicketForm({
 
   const resetFormState = useCallback(() => {
     setNama("");
+    setIdKaryawan("");
     setKontak("");
     setSiteId(singleSite?.id ?? "");
     setCategoryId("");
@@ -161,6 +163,14 @@ export default function PublicTicketForm({
 
     setErrorField(null);
 
+    if (nama.trim().length < 2) return fail("Isi nama lengkap Anda.", "public-name");
+    if (!idKaryawan.trim()) return fail("Isi ID karyawan Anda.", "public-employee-id");
+    if (!/^[A-Za-z0-9][A-Za-z0-9./-]{0,39}$/.test(idKaryawan.trim())) {
+      return fail(
+        "ID karyawan hanya boleh berisi huruf, angka, titik, garis miring, atau tanda hubung (tanpa spasi).",
+        "public-employee-id",
+      );
+    }
     if (!category) return fail("Pilih dulu jenis masalahnya.", "public-category");
     if (!siteId) return fail("Pilih dulu lokasi kantor Anda.", "public-site");
     if (needsAffectedUsers && (!jumlahUser || Number(jumlahUser) < 1)) {
@@ -191,6 +201,7 @@ export default function PublicTicketForm({
     setLoading(true);
     const formData = new FormData();
     formData.set("nama", nama);
+    formData.set("idKaryawan", idKaryawan.trim());
     formData.set("kontak", kontak);
     formData.set("siteId", siteId);
     formData.set("categoryId", categoryId);
@@ -260,19 +271,42 @@ export default function PublicTicketForm({
           Lihat cara mengatasinya
         </Link>
       </div>
-      <div>
-        <label htmlFor="public-name" className="mb-1 block text-sm font-medium">
-          Nama lengkap
-        </label>
-        <input
-          id="public-name"
-          value={nama}
-          onChange={(event) => setNama(event.target.value)}
-          maxLength={120}
-          required
-          autoComplete="name"
-          className="w-full rounded border px-3 py-2"
-        />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="public-name" className="mb-1 block text-sm font-medium">
+            Nama lengkap
+          </label>
+          <input
+            id="public-name"
+            value={nama}
+            onChange={(event) => setNama(event.target.value)}
+            maxLength={120}
+            required
+            autoComplete="name"
+            className="w-full rounded border px-3 py-2"
+          />
+          {fieldError("public-name")}
+        </div>
+        <div>
+          <label htmlFor="public-employee-id" className="mb-1 block text-sm font-medium">
+            ID karyawan
+          </label>
+          <input
+            id="public-employee-id"
+            value={idKaryawan}
+            onChange={(event) => setIdKaryawan(event.target.value)}
+            maxLength={40}
+            required
+            autoComplete="off"
+            autoCapitalize="characters"
+            aria-describedby="public-employee-id-hint"
+            className="w-full rounded border px-3 py-2"
+          />
+          <p id="public-employee-id-hint" className="mt-1 text-xs text-[var(--muted)]">
+            Nomor ID dari kantor, misalnya yang tertulis di kartu karyawan.
+          </p>
+          {fieldError("public-employee-id")}
+        </div>
       </div>
 
       <div>

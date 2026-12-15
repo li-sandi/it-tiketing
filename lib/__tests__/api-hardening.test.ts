@@ -408,6 +408,7 @@ describe("API, page, and proxy Tier-5 hardening", () => {
 
     const form = new FormData();
     form.set("nama", "Pelapor Uji");
+    form.set("idKaryawan", "EMP-001");
     form.set("siteId", VALID_UUID);
     form.set("categoryId", VALID_UUID);
     form.set("deskripsi", "laptop tidak bisa connect wifi");

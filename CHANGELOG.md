@@ -4,6 +4,16 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — ID karyawan wajib di form Lapor
+
+- Migrasi `0038_ticket_employee_id.sql`: kolom `tickets.pembuat_id_karyawan` (maks 40 karakter) + grant SELECT kolom ke `authenticated` (mengikuti pola grant per kolom dari 0037).
+- `/api/tiket/publik`: `idKaryawan` wajib, pola `^[A-Za-z0-9][A-Za-z0-9./-]{0,39}$`, disimpan ke `pembuat_id_karyawan`.
+- `PublicTicketForm`: isian "ID karyawan" di samping nama (desktop) / di bawahnya (HP), validasi dengan pesan di bawah isian.
+- Detail tiket (staf/approver) dan notifikasi Telegram tiket baru menampilkan ID karyawan.
+- Tes: semua pembuat form tiket publik di tes unit/e2e ikut mengirim `idKaryawan`.
+
+---
+
 ## [2026-12-15] — Halaman publik ramah karyawan awam
 
 - `components/tiket/CategoryGroupSelector.tsx`: pemilih kategori dua langkah (tombol kelompok berbahasa awam, lalu radio kategori). Dropdown dan kode prioritas dihapus dari tampilan pelapor.

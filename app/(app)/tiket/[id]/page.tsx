@@ -398,7 +398,7 @@ async function TicketDetailCore({
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
     .select(
-      "id, nomor_tiket, pembuat_id, pembuat_nama, pembuat_kontak, site_id, category_id, deskripsi, prioritas, prioritas_awal, aging_level, jumlah_user_terdampak, jumlah_task, kunjungan_pada, nomor_aset, penanganan, status, it_id, digabung_ke_id, approval_status, approval_catatan, rekomendasi_upgrade_ram, estimasi_pengadaan, stock_kode, sla_paused_at, dibuat_pada, diproses_pada, selesai_pada, ditutup_pada, poin_kesulitan, catatan_solusi, rating, sla_respon_batas, sla_resolusi_batas",
+      "id, nomor_tiket, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, site_id, category_id, deskripsi, prioritas, prioritas_awal, aging_level, jumlah_user_terdampak, jumlah_task, kunjungan_pada, nomor_aset, penanganan, status, it_id, digabung_ke_id, approval_status, approval_catatan, rekomendasi_upgrade_ram, estimasi_pengadaan, stock_kode, sla_paused_at, dibuat_pada, diproses_pada, selesai_pada, ditutup_pada, poin_kesulitan, catatan_solusi, rating, sla_respon_batas, sla_resolusi_batas",
     )
     .eq("id", id)
     .maybeSingle();
@@ -540,6 +540,11 @@ async function TicketDetailCore({
               </span>
             )}
           </p>
+          {ticket.pembuat_id_karyawan && (isStaff || isApprover) && (
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              ID karyawan: {ticket.pembuat_id_karyawan}
+            </p>
+          )}
           {ticket.pembuat_kontak && (isStaff || isApprover) && (
             <p className="mt-0.5 text-xs text-[var(--muted)]">
               Kontak: {ticket.pembuat_kontak}

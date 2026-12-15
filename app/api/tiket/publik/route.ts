@@ -16,6 +16,8 @@ import { escapeIlikePattern } from "@/lib/ilike";
 const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// ID karyawan: huruf/angka dengan pemisah titik, garis miring, atau tanda hubung.
+const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9./-]{0,39}$/;
 
 function jsonError(message: string, status: number) {
   return NextResponse.json(
@@ -129,6 +131,7 @@ export async function POST(request: Request) {
   }
 
   const nama = textField(formData, "nama");
+  const idKaryawan = textField(formData, "idKaryawan");
   const kontak = textField(formData, "kontak");
   const siteId = textField(formData, "siteId");
   const categoryId = textField(formData, "categoryId");
@@ -158,6 +161,12 @@ export async function POST(request: Request) {
 
   if (nama.length < 2 || nama.length > 120) {
     return jsonError("Nama harus berisi 2 sampai 120 karakter.", 400);
+  }
+  if (!EMPLOYEE_ID_PATTERN.test(idKaryawan)) {
+    return jsonError(
+      "ID karyawan wajib diisi (huruf, angka, titik, garis miring, atau tanda hubung; maksimal 40 karakter).",
+      400,
+    );
   }
   if (kontak.length > 200) {
     return jsonError("Kontak maksimal 200 karakter.", 400);
@@ -381,6 +390,7 @@ export async function POST(request: Request) {
     .insert({
       pembuat_id: null,
       pembuat_nama: nama,
+      pembuat_id_karyawan: idKaryawan,
       pembuat_kontak: kontak || null,
       akses_token: accessToken,
       site_id: site.id,
