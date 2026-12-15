@@ -4,6 +4,15 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Tutup sisa jalur tulis langsung ke database (audit 8 Des, P0 #4)
+
+- `app/api/tiket/route.ts` (baru): `POST /api/tiket` untuk pembuatan tiket oleh user login. Cek login + asal permintaan, batas 20 tiket per user per 15 menit, kategori internal hanya untuk IT/admin, site mengikuti profil, dan prioritas dihitung di server (klaim jumlah user terdampak dibatasi jumlah user site). Menulis dengan service role.
+- `components/tiket/TicketForm.tsx`: form tidak lagi menulis langsung ke tabel `tickets`; memanggil `/api/tiket`. Prop `userId` dihapus.
+- `supabase/migrations/0040_close_direct_ticket_and_credential_writes.sql`: cabut INSERT tiket langsung dari `authenticated` (policy "Users can create own new tickets"), cabut INSERT/UPDATE `remote_credentials` langsung oleh pemilik tiket (policy 0032 yang membolehkan isi `password_terenkripsi` teks biasa dan mengundur `kedaluwarsa_pada`), termasuk hak per kolom.
+- `supabase/tests/postgrest_lockdown.sql`: 9 uji baru (insert tiket, insert/update kredensial untuk user, GA, IT). Total 40 uji lolos di Supabase lokal.
+
+---
+
 ## [2026-12-15] — Papan "siapa sedang mengerjakan apa" di halaman lapor
 
 - `ItQueueSummary`: angka ringkasan diganti daftar per petugas IT (role `it` selalu tampil, admin hanya kalau memegang tiket). Tiap petugas: "Task <nomor tiket>", detail disamarkan `****`, dan status (sedang dikerjakan / menunggu jawaban pelapor / dijadwalkan kunjungan / menunggu barang), maks. 5 per petugas. Petugas tanpa tiket tampil "Tidak ada tugas". Baris "Belum diambil petugas: N tiket" dan kalimat status di atasnya.
