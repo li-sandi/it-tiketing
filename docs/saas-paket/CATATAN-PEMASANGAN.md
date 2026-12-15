@@ -6,7 +6,7 @@ sebagai pagar kerja F2 (lihat `docs/F2_FONDASI.md`).
 
 Yang sengaja tidak dipasang:
 
-- `CLAUDE.md` paket. Isinya usulan aturan kerja; menunggu OK MIko sebelum masuk repo.
+- `CLAUDE.md` paket dipasang di root atas OK MIko (15 Des 2026), dengan catatan pembuka soal perbedaan di bawah.
 - `.env.example` paket. Repo sudah punya versi yang lebih lengkap; hanya nama
   `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` yang ditambahkan (tanpa nilai).
 
