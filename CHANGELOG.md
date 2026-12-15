@@ -12,6 +12,16 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 - Notifikasi Telegram tiket baru menyebut kapan tiket hardware masuk antrian. Halaman status pelapor menampilkan kapan tim IT mulai menangani.
 - Tes: `lib/__tests__/antrian-jam-kerja.test.ts` (13 tes, lolos TZ Asia/Jakarta dan UTC). Trigger diuji di Postgres 16 lokal (12 skenario).
 
+## [2026-12-15] — Wajib coba atasi sendiri sebelum kirim tiket
+
+- `/lapor`: popup "Coba atasi sendiri dulu" otomatis tampil setiap halaman dibuka (4 langkah cepat + tombol ke `/panduan`). Bisa ditutup dengan tombol silang, "Lanjut isi formulir", klik di luar popup, atau Esc.
+- Tombol "Kirim Tiket" sekarang membuka popup checklist "Sebelum tiket dikirim" setelah isian lolos cek. Tiket baru dikirim setelah semua butir dicentang; checklist kosong lagi setiap kali popup dibuka. Tautan panduan di popup ini terbuka di tab baru agar isian form tidak hilang.
+- `lib/cek-mandiri.ts` (baru): daftar langkah dan butir checklist + `isSelfHelpChecklistComplete`. `components/tiket/SelfHelpDialogs.tsx` (baru): kedua popup (fokus keyboard tetap di dalam popup, Esc menutup, scroll halaman dikunci).
+- Gerbang ini hanya di tampilan; API `/api/tiket/publik` tidak berubah.
+- Tes: `lib/__tests__/cek-mandiri.test.ts` (5 tes).
+
+---
+
 ## [2026-12-15] — Ringkasan kesibukan tim IT di halaman lapor
 
 - `/lapor`: kotak "Yang sedang dikerjakan tim IT" di atas formulir: jumlah tiket sedang dikerjakan, menunggu giliran, dan tertunda (menunggu konfirmasi/jadwal/barang), grup masalah yang sedang ditangani, serta jumlah gangguan mendesak (P0/P1) yang didahulukan.
