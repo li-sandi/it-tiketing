@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 const ALLOWED_STATUSES = new Set(["free", "off", "kunjungan"]);
 
@@ -70,7 +71,7 @@ export async function PATCH(request: Request) {
     },
   );
   if (error) {
-    return jsonError(error.message, 400);
+    return jsonError(pesanErrorAman(error, "Permintaan tidak dapat diproses."), 400);
   }
 
   return NextResponse.json(

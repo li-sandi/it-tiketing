@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 const ALLOWED_ROLES = new Set(["ga", "it", "admin"]);
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
   );
 
   if (rpcError) {
-    return jsonError(rpcError.message, 400);
+    return jsonError(pesanErrorAman(rpcError, "Permintaan tidak dapat diproses."), 400);
   }
 
   const result = rpcResult as {

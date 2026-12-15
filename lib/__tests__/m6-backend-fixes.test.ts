@@ -234,16 +234,8 @@ describe("M6 backend P0/P1 fixes", () => {
           }),
         }),
       );
-      expect(localhostRes.status).toBe(200);
-      expect(upsertMock).toHaveBeenLastCalledWith(
-        {
-          user_id: VALID_UUID,
-          endpoint: "http://localhost:3000/push-sub",
-          p256dh: "flat-p256dh",
-          auth: "flat-auth",
-        },
-        { onConflict: "endpoint" },
-      );
+      // Endpoint push di luar layanan push resmi ditolak (cegah SSRF), termasuk localhost.
+      expect(localhostRes.status).toBe(400);
     });
   });
 

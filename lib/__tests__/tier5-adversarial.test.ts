@@ -213,6 +213,10 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
           }
           if (table === "attachments") {
             return {
+              // Hitung kuota lampiran per tiket (lib/kuota-lampiran.ts).
+              select: vi.fn().mockReturnValue({
+                eq: vi.fn().mockResolvedValue({ count: 0, error: null }),
+              }),
               insert: vi.fn().mockReturnValue({
                 select: vi.fn().mockReturnValue({
                   single: vi.fn().mockResolvedValue({
@@ -312,6 +316,10 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
           }
           if (table === "attachments") {
             return {
+              // Hitung kuota lampiran per tiket (lib/kuota-lampiran.ts).
+              select: vi.fn().mockReturnValue({
+                eq: vi.fn().mockResolvedValue({ count: 0, error: null }),
+              }),
               insert: vi.fn().mockReturnValue({
                 select: vi.fn().mockReturnValue({
                   single: vi.fn().mockResolvedValue({
@@ -410,6 +418,10 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
           }
           if (table === "attachments") {
             return {
+              // Hitung kuota lampiran per tiket (lib/kuota-lampiran.ts).
+              select: vi.fn().mockReturnValue({
+                eq: vi.fn().mockResolvedValue({ count: 0, error: null }),
+              }),
               insert: vi.fn().mockReturnValue({
                 select: vi.fn().mockReturnValue({
                   single: vi.fn().mockResolvedValue({

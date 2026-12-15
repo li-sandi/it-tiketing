@@ -4,8 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function logAdminAction(params: {
   aktorId: string | null;
-  aksi: "create" | "update" | "delete";
-  entitas: "kategori" | "site" | "user" | "settings" | "jadwal";
+  aksi: "create" | "update" | "delete" | "import";
+  entitas: "kategori" | "site" | "user" | "settings" | "jadwal" | "aset";
   entitasId?: string | null;
   ringkasan: string;
   detail?: unknown;

@@ -22,7 +22,7 @@ services:
     environment:
       POSTGRES_DB: it_ticketing
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local_only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env sebelum menjalankan docker compose}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./supabase/migrations:/migrations:ro

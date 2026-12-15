@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
+import { logAdminAction } from "@/lib/admin-audit";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -128,7 +130,7 @@ export async function PATCH(
 
   const admin = createAdminClient();
   const { error } = await admin.from("assets").update(updates).eq("id", id);
-  if (error) return jsonError(`Gagal memperbarui aset: ${error.message}`, 400);
+  if (error) return jsonError(pesanErrorAman(error, "Gagal memperbarui aset."), 400);
 
   revalidateTag("assets", { expire: 0 });
 
@@ -149,8 +151,23 @@ export async function DELETE(
   if (!UUID_PATTERN.test(id)) return jsonError("ID aset tidak valid.", 400);
 
   const admin = createAdminClient();
-  const { error } = await admin.from("assets").delete().eq("id", id);
+  const { data: removed, error } = await admin
+    .from("assets")
+    .delete()
+    .eq("id", id)
+    .select("nomor_aset, nama_perangkat")
+    .maybeSingle();
   if (error) return jsonError("Gagal menghapus aset.", 500);
+  if (removed) {
+    await logAdminAction({
+      aktorId: user.id,
+      aksi: "delete",
+      entitas: "aset",
+      entitasId: id,
+      ringkasan: `Hapus aset ${removed.nomor_aset} (${removed.nama_perangkat})`,
+      detail: removed,
+    });
+  }
 
   revalidateTag("assets", { expire: 0 });
 

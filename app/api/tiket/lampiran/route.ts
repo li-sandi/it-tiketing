@@ -3,6 +3,8 @@ import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
+import { lampiranMasihMuat, PESAN_KUOTA_LAMPIRAN } from "@/lib/kuota-lampiran";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -73,6 +75,9 @@ export async function POST(request: Request) {
   } catch {
     return jsonError("Konfigurasi server tidak tersedia.", 500);
   }
+  if (!(await lampiranMasihMuat(admin, ticketId))) {
+    return jsonError(PESAN_KUOTA_LAMPIRAN, 429);
+  }
   const { error: uploadError } = await admin.storage
     .from("ticket-attachments")
     .upload(path, file, {
@@ -82,7 +87,7 @@ export async function POST(request: Request) {
 
   if (uploadError) {
     console.error("Upload file lampiran gagal:", uploadError.message);
-    return jsonError(`Upload foto gagal: ${uploadError.message}`, 502);
+    return jsonError(pesanErrorAman(uploadError, "Upload foto gagal."), 502);
   }
 
   const { error: attachmentError } = await admin.from("attachments").insert({
@@ -98,8 +103,8 @@ export async function POST(request: Request) {
     console.error("Metadata lampiran gagal disimpan:", attachmentError.message);
     return jsonError(
       cleanupError
-        ? `Metadata lampiran gagal disimpan dan file sementara gagal dibersihkan: ${attachmentError.message}; ${cleanupError.message}`
-        : `Metadata lampiran gagal disimpan: ${attachmentError.message}`,
+        ? "Metadata lampiran gagal disimpan dan file sementara gagal dibersihkan."
+        : pesanErrorAman(attachmentError, "Metadata lampiran gagal disimpan."),
       500,
     );
   }
