@@ -18,6 +18,21 @@ function LaporFormSkeleton() {
   );
 }
 
+function FormUnavailable() {
+  return (
+    <div
+      role="alert"
+      className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+    >
+      <p className="font-semibold">Formulir laporan sedang tidak bisa dibuka.</p>
+      <p>
+        Coba muat ulang halaman ini beberapa menit lagi. Kalau masih sama,
+        hubungi tim IT langsung lewat DingTalk.
+      </p>
+    </div>
+  );
+}
+
 async function PublicReportFormLoader() {
   const [categoriesResult, sitesResult, stocksResult] = await Promise.allSettled([
     getActiveCategories({ includeInternal: false }),
@@ -25,34 +40,17 @@ async function PublicReportFormLoader() {
     getInventoryStocks(),
   ]);
 
-  if (categoriesResult.status === "rejected") {
-    const message =
-      categoriesResult.reason instanceof Error
-        ? categoriesResult.reason.message
-        : "Terjadi kesalahan saat memuat kategori.";
-    return (
-      <p
-        role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-      >
-        Gagal memuat kategori: {message}
-      </p>
+  if (categoriesResult.status === "rejected" || sitesResult.status === "rejected") {
+    // Detail teknis cukup di log server; pelapor diberi langkah yang jelas.
+    console.error(
+      "Form lapor gagal dimuat:",
+      categoriesResult.status === "rejected"
+        ? categoriesResult.reason
+        : sitesResult.status === "rejected"
+          ? sitesResult.reason
+          : null,
     );
-  }
-
-  if (sitesResult.status === "rejected") {
-    const message =
-      sitesResult.reason instanceof Error
-        ? sitesResult.reason.message
-        : "Terjadi kesalahan saat memuat site.";
-    return (
-      <p
-        role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-      >
-        Gagal memuat site: {message}
-      </p>
-    );
+    return <FormUnavailable />;
   }
 
   const categories = categoriesResult.value;
@@ -60,11 +58,8 @@ async function PublicReportFormLoader() {
   const stocks = stocksResult.status === "fulfilled" ? stocksResult.value : [];
 
   if (!categories.length || !sites.length) {
-    return (
-      <p className="rounded-lg border bg-[var(--surface-muted)] p-4 text-sm text-[var(--secondary)]">
-        Kategori aktif atau data site belum tersedia.
-      </p>
-    );
+    console.error("Form lapor kosong: kategori aktif atau site belum ada.");
+    return <FormUnavailable />;
   }
 
   return (

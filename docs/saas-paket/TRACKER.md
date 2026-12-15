@@ -30,6 +30,10 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
         lokal laptop ("WIP F2-3 Turnstile"), belum di-commit.
   - [ ] Insiden massal (F2-4) + hitung prioritas tiket user login di server — belum mulai.
 - [ ] F3 Komentar token publik + kanal notifikasi dipangkas jadi terbukti dibaca
+  - Usulan (15 Des 2026, MIko): kabar ke pelapor terutama lewat **DingTalk**. Sekarang
+    kabar otomatis hanya lewat email (kalau kontak berisi email). Integrasi DingTalk belum
+    dibangun: perlu putusan kanal notifikasi + cara kirim (bot grup/robot webhook atau API
+    perusahaan) dan cek biaya dulu.
 - [ ] F4 Kepemilikan/alur putus/fitur dari data: approval bergerak,
       reopen/serah-terima, stok alarm/reservasi, restore drill, QR ruangan
 - [ ] F5 Super app IT+GA Terban — hanya sesudah F0–F4 terbukti + PRD sendiri

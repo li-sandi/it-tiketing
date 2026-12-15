@@ -33,6 +33,7 @@ import {
   startE2eServer,
   type CreatedPublicTicket,
   type E2eServerHandle,
+  pickCategory,
 } from "./helpers/paket";
 
 const ANY_CREDS = resolveRoleCredentials("any");
@@ -255,7 +256,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const dropped = await dispatchSyntheticFileDrop(

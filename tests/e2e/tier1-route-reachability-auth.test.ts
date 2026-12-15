@@ -146,7 +146,7 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
       expect(res.status).toBe(200);
       expect(res.contentType).toContain("text/html");
       expect(res.body).toContain("Layanan Bantuan IT Debito Jogja");
-      expect(res.body).toContain("Target SLA Penanganan");
+      expect(res.body).toContain("Perkiraan Waktu Penanganan");
       expect(res.body).toContain("P0");
       expect(res.body).toContain("P3");
       expect(res.body).toContain('href="/lapor"');

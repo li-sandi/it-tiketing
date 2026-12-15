@@ -6,12 +6,22 @@ import { usePathname } from "next/navigation";
 import BrandMark from "@/components/layout/BrandMark";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 
+// short dipakai di layar HP supaya menu muat satu baris.
 const NAV_ITEMS = [
-  { href: "/#cek-status", label: "Cek Status Tiket" },
-  { href: "/panduan", label: "Panduan Mandiri" },
-  { href: "/lapor", label: "Lapor Gangguan" },
-  { href: "/login", label: "Masuk Staf" },
+  { href: "/lapor", label: "Lapor Masalah", short: "Lapor" },
+  { href: "/#cek-status", label: "Cek Status Tiket", short: "Status" },
+  { href: "/panduan", label: "Cara Atasi Sendiri", short: "Panduan" },
+  { href: "/login", label: "Masuk", short: "Masuk" },
 ];
+
+function NavLabel({ item }: { item: (typeof NAV_ITEMS)[number] }) {
+  return (
+    <>
+      <span className="sm:hidden">{item.short}</span>
+      <span className="hidden sm:inline">{item.label}</span>
+    </>
+  );
+}
 
 function StaticPublicNavLinks() {
   return (
@@ -20,9 +30,9 @@ function StaticPublicNavLinks() {
         <Link
           key={item.href}
           href={item.href}
-          className="inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-xs font-medium text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] sm:px-3 sm:py-1.5 sm:text-sm"
+          className="inline-flex min-h-10 items-center rounded-lg px-2 py-1 text-sm font-medium text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] sm:px-3 sm:py-1.5"
         >
-          {item.label}
+          <NavLabel item={item} />
         </Link>
       ))}
     </>
@@ -41,13 +51,13 @@ function PublicNavLinks() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm ${
+            className={`inline-flex min-h-10 items-center rounded-lg px-2 py-1 text-sm font-medium sm:px-3 sm:py-1.5 ${
               active
                 ? "border border-blue-200 bg-blue-50 text-blue-700"
                 : "text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
             }`}
           >
-            {item.label}
+            <NavLabel item={item} />
           </Link>
         );
       })}

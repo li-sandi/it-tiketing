@@ -16,6 +16,35 @@ export type CategoryOption = {
   stock_kode?: string | null;
 };
 
+// Nama kelompok di database memakai istilah IT. Di layar pelapor ditampilkan
+// dengan bahasa sehari-hari; kelompok baru yang belum dipetakan tampil apa adanya.
+const GROUP_LABELS: Record<string, { title: string; hint: string }> = {
+  "Network & VPN": {
+    title: "Internet, Jaringan & VPN",
+    hint: "Internet mati atau lambat, VPN tidak bisa tersambung",
+  },
+  "Hardware & Periferal": {
+    title: "Perangkat & Aksesoris",
+    hint: "Headset, mouse, charger, kabel, printer, laptop rusak",
+  },
+  "Laptop Lifecycle & Performa": {
+    title: "Laptop Lemot & Setup Laptop",
+    hint: "Laptop lemot atau panas, tambah RAM, siapkan laptop baru",
+  },
+  "Software & Aplikasi": {
+    title: "Aplikasi & Windows",
+    hint: "Genesys, MicroSIP, WPS error, instal aplikasi atau Windows",
+  },
+};
+
+function groupOf(category: CategoryOption) {
+  return category.grup?.trim() || "Lainnya";
+}
+
+function groupLabel(group: string) {
+  return GROUP_LABELS[group] ?? { title: group, hint: "" };
+}
+
 export default function CategoryGroupSelector({
   categories,
   selectedCategoryId,
@@ -27,106 +56,96 @@ export default function CategoryGroupSelector({
   onSelectCategory: (categoryId: string) => void;
   selectId: string;
 }) {
-  const groups = Array.from(
-    new Set(categories.map((c) => c.grup?.trim() || "Lainnya")),
-  ).sort((a, b) => a.localeCompare(b, "id"));
+  const groups = Array.from(new Set(categories.map(groupOf))).sort((a, b) =>
+    groupLabel(a).title.localeCompare(groupLabel(b).title, "id"),
+  );
+  const selected = categories.find((c) => c.id === selectedCategoryId);
+  const [openGroup, setOpenGroup] = useState<string | null>(
+    selected ? groupOf(selected) : groups.length === 1 ? groups[0] : null,
+  );
 
-  const [activeGroup, setActiveGroup] = useState<string>("Semua");
-  const [search, setSearch] = useState("");
-
-  const filtered = categories.filter((c) => {
-    const groupName = c.grup?.trim() || "Lainnya";
-    if (activeGroup !== "Semua" && groupName !== activeGroup) return false;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      return (
-        c.nama.toLowerCase().includes(q) || groupName.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
-
-  return (
-    <div className="space-y-3">
-      <div>
-        <span className="mb-2 block text-sm font-medium text-[var(--foreground)]">
-          1. Pilih Kelompok Kategori
-        </span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Kelompok kategori">
-          <button
-            type="button"
-            onClick={() => setActiveGroup("Semua")}
-            className={`min-h-8 rounded-lg border px-3 py-1 text-xs font-medium ${
-              activeGroup === "Semua"
-                ? "border-[#1d4ed8] bg-[#1d4ed8] text-white"
-                : "bg-[var(--surface)] text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
-            }`}
-          >
-            Semua ({categories.length})
-          </button>
+  if (!openGroup) {
+    return (
+      <fieldset>
+        <legend className="mb-2 block text-sm font-medium text-[var(--foreground)]">
+          Masalahnya tentang apa?
+        </legend>
+        <div className="grid gap-2 sm:grid-cols-2">
           {groups.map((group) => {
-            const count = categories.filter(
-              (c) => (c.grup?.trim() || "Lainnya") === group,
-            ).length;
-            const selected = activeGroup === group;
+            const label = groupLabel(group);
             return (
               <button
                 key={group}
                 type="button"
-                onClick={() => {
-                  setActiveGroup(group);
-                  const current = categories.find(
-                    (c) => c.id === selectedCategoryId,
-                  );
-                  if (
-                    current &&
-                    (current.grup?.trim() || "Lainnya") !== group
-                  ) {
-                    onSelectCategory("");
-                  }
-                }}
-                className={`min-h-8 rounded-lg border px-3 py-1 text-xs font-medium ${
-                  selected
-                    ? "border-[#1d4ed8] bg-[#1d4ed8] text-white"
-                    : "bg-[var(--surface)] text-[var(--secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
-                }`}
+                id={group === groups[0] ? selectId : undefined}
+                data-category-group={group}
+                onClick={() => setOpenGroup(group)}
+                className="flex min-h-16 flex-col items-start justify-center rounded-lg border bg-[var(--surface)] px-3.5 py-3 text-left hover:border-[#1d4ed8] hover:bg-[var(--surface-muted)]"
               >
-                {group} ({count})
+                <span className="text-sm font-semibold text-[var(--foreground)]">
+                  {label.title}
+                </span>
+                {label.hint && (
+                  <span className="mt-0.5 text-xs text-[var(--secondary)]">
+                    {label.hint}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
-      </div>
+      </fieldset>
+    );
+  }
 
-      <div>
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={selectId} className="block text-sm font-medium text-[var(--foreground)]">
-            2. Jenis Masalah / Permintaan
-          </label>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari kategori"
-            aria-label="Cari kategori"
-            className="rounded-lg border px-2.5 py-1 text-xs"
-          />
-        </div>
-        <select
-          id={selectId}
-          value={selectedCategoryId}
-          onChange={(event) => onSelectCategory(event.target.value)}
-          required
-          className="w-full rounded-lg border px-3 py-2 text-sm"
-        >
-          <option value="">Pilih jenis masalah</option>
-          {filtered.map((item) => (
-            <option key={item.id} value={item.id}>
-              [{item.grup ?? "Lainnya"}] {item.nama} ({item.prioritas_default})
-            </option>
-          ))}
-        </select>
+  const items = categories.filter((c) => groupOf(c) === openGroup);
+
+  return (
+    <fieldset>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <legend className="text-sm font-medium text-[var(--foreground)]">
+          {groupLabel(openGroup).title}: pilih masalahnya
+        </legend>
+        {groups.length > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpenGroup(null);
+              onSelectCategory("");
+            }}
+            className="min-h-9 rounded-lg border bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+          >
+            Ganti kelompok
+          </button>
+        )}
       </div>
-    </div>
+      <div className="grid gap-2">
+        {items.map((item, index) => {
+          const checked = item.id === selectedCategoryId;
+          return (
+            <label
+              key={item.id}
+              className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm ${
+                checked
+                  ? "border-[#1d4ed8] bg-blue-50 font-semibold text-blue-950"
+                  : "bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`${selectId}-option`}
+                data-category-option=""
+                id={index === 0 ? selectId : undefined}
+                value={item.id}
+                checked={checked}
+                onChange={() => onSelectCategory(item.id)}
+                className="size-4 shrink-0"
+              />
+              <span>{item.nama}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

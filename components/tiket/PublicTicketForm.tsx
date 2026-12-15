@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import CategoryGroupSelector, {
   type CategoryOption,
 } from "@/components/tiket/CategoryGroupSelector";
+import HandlingChoice, { defaultHandling } from "@/components/tiket/HandlingChoice";
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
@@ -61,6 +62,7 @@ export default function PublicTicketForm({
   const [requestUpgradeRam, setRequestUpgradeRam] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const shouldResetRef = useRef(false);
 
@@ -83,6 +85,7 @@ export default function PublicTicketForm({
     setRamWarning(null);
     setRequestUpgradeRam(false);
     setError(null);
+    setErrorField(null);
     setLoading(false);
     formRef.current?.reset();
   }, [singleSite?.id]);
@@ -123,14 +126,45 @@ export default function PublicTicketForm({
     [],
   );
 
+  // Tampilkan pesan tepat di bawah isian yang bermasalah lalu gulir ke sana,
+  // supaya pelapor tidak perlu mencari isian mana yang kurang.
+  function fail(message: string, fieldId: string | null = null) {
+    setError(message);
+    setErrorField(fieldId);
+    requestAnimationFrame(() => {
+      const message = document.getElementById(
+        fieldId ? `${fieldId}-error` : "public-form-error",
+      );
+      message?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (fieldId) {
+        document.getElementById(fieldId)?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function fieldError(fieldId: string) {
+    if (!error || errorField !== fieldId) return null;
+    return (
+      <p
+        id={`${fieldId}-error`}
+        role="alert"
+        className="mt-1.5 text-sm font-medium text-red-700"
+      >
+        {error}
+      </p>
+    );
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
-    if (!category) return setError("Pilih kategori terlebih dahulu.");
-    if (!siteId) return setError("Pilih site terlebih dahulu.");
+    setErrorField(null);
+
+    if (!category) return fail("Pilih dulu jenis masalahnya.", "public-category");
+    if (!siteId) return fail("Pilih dulu lokasi kantor Anda.", "public-site");
     if (needsAffectedUsers && (!jumlahUser || Number(jumlahUser) < 1)) {
-      return setError("Masukkan jumlah user terdampak (minimal 1).");
+      return fail("Isi berapa orang yang ikut terdampak (minimal 1).", "public-impact");
     }
     if (
       needsTaskCount &&
@@ -139,19 +173,19 @@ export default function PublicTicketForm({
         Number(jumlahTask) < 1 ||
         Number(jumlahTask) > 100_000)
     ) {
-      return setError("Masukkan jumlah task antara 1 sampai 100.000.");
+      return fail("Isi jumlah task antara 1 sampai 100.000.", "public-task-count");
     }
     if (category.butuh_aset && !nomorAset.trim()) {
-      return setError("Kategori ini mewajibkan nomor aset.");
+      return fail("Isi nomor aset perangkat Anda.", "public-asset");
     }
     if (category.butuh_foto && !file) {
-      return setError("Kategori ini wajib melampirkan foto.");
+      return fail("Masalah ini perlu foto atau screenshot. Silakan lampirkan satu.", "public-photo");
     }
     if (file && !IMAGE_TYPES.includes(file.type)) {
-      return setError("File harus berupa gambar JPEG, PNG, WebP, atau GIF.");
+      return fail("File harus berupa gambar (JPG, PNG, WebP, atau GIF).", "public-photo");
     }
     if (file && (file.size === 0 || file.size > MAX_FILE_SIZE)) {
-      return setError("Ukuran file harus lebih dari 0 dan maksimal 5 MB.");
+      return fail("Ukuran foto maksimal 5 MB.", "public-photo");
     }
 
     setLoading(true);
@@ -166,12 +200,14 @@ export default function PublicTicketForm({
     formData.set("jumlahTask", jumlahTask);
     formData.set("nomorAset", nomorAset);
     formData.set("anydeskId", anydeskId);
-    formData.set("anydeskPassword", anydeskPassword);
+    // Password remote hanya dikirim kalau pelapor memang memilih remote.
+    const isRemote = penanganan === "remote";
+    formData.set("anydeskPassword", isRemote ? anydeskPassword : "");
     formData.set("uvId", uvId);
-    formData.set("uvPassword", uvPassword);
+    formData.set("uvPassword", isRemote ? uvPassword : "");
     formData.set("rekomendasiUpgradeRam", String(requestUpgradeRam));
     if (file) formData.set("file", file);
-    if (remoteFile) formData.set("remoteFile", remoteFile);
+    if (remoteFile && isRemote) formData.set("remoteFile", remoteFile);
 
     try {
       const response = await fetch("/api/tiket/publik", {
@@ -205,12 +241,12 @@ export default function PublicTicketForm({
       }
       shouldResetRef.current = true;
       resetFormState();
-      router.push(`/status/${result.token}`);
+      router.push(`/status/${result.token}?baru=1`);
     } catch (submitError) {
-      setError(
+      fail(
         submitError instanceof Error
           ? submitError.message
-          : "Gagal membuat tiket. Silakan coba lagi.",
+          : "Tiket belum terkirim. Periksa sambungan internet lalu coba lagi.",
       );
       setLoading(false);
     }
@@ -219,14 +255,14 @@ export default function PublicTicketForm({
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
-        <span>Kendala umum seperti VPN, MicroSIP, atau browser lambat?</span>
+        <span>Masalah umum seperti VPN, MicroSIP, atau browser lambat sering bisa diatasi sendiri.</span>
         <Link href="/panduan" className="font-semibold underline hover:text-blue-950">
-          Cek Panduan Mandiri
+          Lihat cara mengatasinya
         </Link>
       </div>
       <div>
         <label htmlFor="public-name" className="mb-1 block text-sm font-medium">
-          Nama
+          Nama lengkap
         </label>
         <input
           id="public-name"
@@ -241,27 +277,31 @@ export default function PublicTicketForm({
 
       <div>
         <label htmlFor="public-contact" className="mb-1 block text-sm font-medium">
-          Kontak / Email (opsional)
+          Kontak yang bisa dihubungi (opsional)
         </label>
         <input
           id="public-contact"
           value={kontak}
           onChange={(event) => setKontak(event.target.value)}
           maxLength={200}
-          autoComplete="email"
-          placeholder="No. HP / Email untuk notifikasi"
+          autoComplete="off"
+          aria-describedby="public-contact-hint"
+          placeholder="Nama DingTalk, No. HP, atau email"
           className="w-full rounded border px-3 py-2"
         />
+        <p id="public-contact-hint" className="mt-1 text-xs text-[var(--muted)]">
+          Supaya tim IT bisa menghubungi Anda kalau perlu bertanya.
+        </p>
       </div>
 
       {singleSite ? (
         <div className="rounded-lg border bg-[var(--surface-muted)] px-3 py-2 text-sm">
-          Site aktif: <strong>{singleSite.nama}</strong>
+          Lokasi kantor: <strong>{singleSite.nama}</strong>
         </div>
       ) : (
         <div>
           <label htmlFor="public-site" className="mb-1 block text-sm font-medium">
-            Site
+            Lokasi kantor
           </label>
           <select
             id="public-site"
@@ -270,13 +310,14 @@ export default function PublicTicketForm({
             required
             className="w-full rounded-lg border px-3 py-2"
           >
-            <option value="">-- pilih site --</option>
+            <option value="">Pilih lokasi kantor</option>
             {sites.map((site) => (
               <option key={site.id} value={site.id}>
                 {site.nama}
               </option>
             ))}
           </select>
+          {fieldError("public-site")}
         </div>
       )}
 
@@ -290,7 +331,9 @@ export default function PublicTicketForm({
           setJumlahTask("");
           setNomorAset("");
           setFile(null);
-          setPenanganan("onsite");
+          setPenanganan(
+            defaultHandling(categories.find((c) => c.id === nextId)?.bisa_remote),
+          );
           setAnydeskId("");
           setAnydeskPassword("");
           setUvId("");
@@ -298,6 +341,7 @@ export default function PublicTicketForm({
           setRemoteFile(null);
         }}
       />
+      {fieldError("public-category")}
 
       {category && (
         <PriorityPreviewBanner
@@ -347,7 +391,7 @@ export default function PublicTicketForm({
 
       <div>
         <label htmlFor="public-description" className="mb-1 block text-sm font-medium">
-          Deskripsi masalah
+          Ceritakan masalahnya
         </label>
         <textarea
           id="public-description"
@@ -357,6 +401,7 @@ export default function PublicTicketForm({
           maxLength={5000}
           rows={4}
           required
+          placeholder="Contoh: Sejak pagi headset tidak ada suara saat telepon. Sudah dicabut-colok tapi tetap sama."
           className="w-full rounded border px-3 py-2"
         />
       </div>
@@ -370,7 +415,7 @@ export default function PublicTicketForm({
       {needsAffectedUsers && (
         <div>
           <label htmlFor="public-impact" className="mb-1 block text-sm font-medium">
-            Berapa user yang terdampak?
+            Berapa orang yang mengalami masalah yang sama?
           </label>
           <input
             id="public-impact"
@@ -382,6 +427,10 @@ export default function PublicTicketForm({
             required
             className="w-full rounded border px-3 py-2"
           />
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Kalau hanya Anda sendiri, isi 1.
+          </p>
+          {fieldError("public-impact")}
         </div>
       )}
 
@@ -403,13 +452,14 @@ export default function PublicTicketForm({
             required
             className="w-full rounded border px-3 py-2"
           />
+          {fieldError("public-task-count")}
         </div>
       )}
 
       {category?.butuh_aset && (
         <div>
           <label htmlFor="public-asset" className="mb-1 block text-sm font-medium">
-            Nomor aset
+            Nomor aset perangkat
           </label>
           <input
             id="public-asset"
@@ -417,8 +467,14 @@ export default function PublicTicketForm({
             onChange={(event) => setNomorAset(event.target.value)}
             maxLength={120}
             required
+            aria-describedby="public-asset-hint"
             className="w-full rounded border px-3 py-2"
           />
+          <p id="public-asset-hint" className="mt-1 text-xs text-[var(--muted)]">
+            Kode yang tertulis di stiker aset pada perangkat Anda. Kalau tidak
+            menemukan stikernya, tanyakan ke tim IT.
+          </p>
+          {fieldError("public-asset")}
         </div>
       )}
 
@@ -445,7 +501,7 @@ export default function PublicTicketForm({
             key={categoryId}
             id="public-photo"
             label="Foto / screenshot masalah (wajib, maks 5 MB)"
-            helperText="Klik, seret file, atau tempel screenshot (Ctrl+V)."
+            helperText="Ketuk untuk memilih foto dari HP. Di komputer bisa juga seret file atau tempel screenshot (Ctrl+V)."
             files={file ? [file] : []}
             onChange={(nextFiles) => setFile(nextFiles[0] ?? null)}
             maxFiles={1}
@@ -453,36 +509,21 @@ export default function PublicTicketForm({
             required
             enableGlobalPaste
           />
+          {fieldError("public-photo")}
         </div>
       )}
 
-      <fieldset>
-        <legend className="mb-1 block text-sm font-medium">Penanganan</legend>
-        <div className="flex gap-4">
-          {category?.bisa_remote && (
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="public-handling"
-                checked={penanganan === "remote"}
-                onChange={() => setPenanganan("remote")}
-              />
-              Remote
-            </label>
-          )}
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="public-handling"
-              checked={penanganan === "onsite"}
-              onChange={() => setPenanganan("onsite")}
-            />
-            Onsite
-          </label>
-        </div>
-      </fieldset>
+      {category && (
+        <HandlingChoice
+          name="public-handling"
+          bisaRemote={category.bisa_remote}
+          value={penanganan}
+          onChange={setPenanganan}
+        />
+      )}
 
       <RemoteCredentialFields
+        hidden={!category || penanganan !== "remote"}
         assetNumber={nomorAset}
         anydeskId={anydeskId}
         anydeskPassword={anydeskPassword}
@@ -497,8 +538,12 @@ export default function PublicTicketForm({
         onAssetDetected={handleAssetDetected}
       />
 
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
+      {error && !errorField && (
+        <p
+          id="public-form-error"
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+        >
           {error}
         </p>
       )}
@@ -507,7 +552,7 @@ export default function PublicTicketForm({
         disabled={loading || categories.length === 0 || sites.length === 0}
         className="min-h-10 w-full rounded-lg bg-[#1d4ed8] py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
       >
-        {loading ? "Mengirim" : "Kirim Tiket"}
+        {loading ? "Mengirim tiket..." : "Kirim Tiket"}
       </button>
     </form>
   );

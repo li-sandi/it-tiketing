@@ -3,12 +3,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import AttachmentGallery from "@/components/tiket/AttachmentGallery";
-import { PrioritasBadge, StatusBadge } from "@/components/tiket/StatusBadge";
+import { StatusBadge } from "@/components/tiket/StatusBadge";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ImageDropzone from "@/components/ui/ImageDropzone";
 import MarkdownSteps from "@/components/ui/MarkdownSteps";
 import { useToast } from "@/components/ui/ToastProvider";
 import { saveRecentTicket } from "@/lib/recent-tickets";
+import { prioritasLabelAwam, type Prioritas } from "@/lib/prioritas";
 import { formatProcurementEstimate } from "@/lib/stok";
 import { ticketStatusLabels } from "@/lib/tiket-status";
 
@@ -83,6 +84,12 @@ function describeEvent(event: TicketDetail["events"][number]) {
   return "Pembaruan tiket";
 }
 
+const approvalLabels: Record<string, string> = {
+  menunggu: "Menunggu persetujuan GA",
+  disetujui: "Sudah disetujui GA",
+  ditolak: "Tidak disetujui GA",
+};
+
 function authorRoleLabel(role: string) {
   switch (role) {
     case "it":
@@ -100,15 +107,17 @@ export default function PublicTicketStatus({
   token,
   initialDetail,
   initialError,
+  justCreated = false,
 }: {
   token: string;
   initialDetail?: TicketDetail | null;
   initialError?: string | null;
+  justCreated?: boolean;
 }) {
   const { toast } = useToast();
   const [detail, setDetail] = useState<TicketDetail | null>(initialDetail ?? null);
   const [error, setError] = useState<string | null>(initialError ?? null);
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [confirmRatingOpen, setConfirmRatingOpen] = useState(false);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [ratingPending, setRatingPending] = useState(false);
@@ -121,6 +130,17 @@ export default function PublicTicketStatus({
   const [remotePassword, setRemotePassword] = useState("");
   const [replyBusy, setReplyBusy] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [canShare, setCanShare] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fitur browser hanya bisa dicek di klien
+    setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
+    if (justCreated) {
+      // Hapus penanda ?baru=1 supaya tautan yang disalin dari address bar
+      // tidak memunculkan pesan "berhasil" lagi.
+      window.history.replaceState(null, "", `/status/${encodeURIComponent(token)}`);
+    }
+  }, [justCreated, token]);
 
   useEffect(() => {
     if (!detail?.tiket) return;
@@ -177,14 +197,29 @@ export default function PublicTicketStatus({
     setDetail(result);
   }
 
+  function trackingUrl() {
+    return `${window.location.origin}/status/${encodeURIComponent(token)}`;
+  }
+
   async function copyTrackingLink() {
     if (typeof window === "undefined") return;
-    const url = `${window.location.origin}/status/${encodeURIComponent(token)}`;
     try {
-      await navigator.clipboard.writeText(url);
-      toast("Tautan pelacakan disalin ke clipboard.", "success");
+      await navigator.clipboard.writeText(trackingUrl());
+      toast("Tautan sudah disalin. Tempel di chat DingTalk Anda sendiri supaya tidak hilang.", "success");
     } catch {
-      toast("Gagal menyalin tautan pelacakan.", "error");
+      toast("Gagal menyalin tautan. Coba tekan lama alamat halaman di atas lalu salin.", "error");
+    }
+  }
+
+  async function shareTrackingLink(nomorTiket: string) {
+    try {
+      await navigator.share({
+        title: `Tiket IT ${nomorTiket}`,
+        text: `Tautan untuk cek perkembangan tiket IT ${nomorTiket}:`,
+        url: trackingUrl(),
+      });
+    } catch {
+      // Pengguna menutup menu bagikan; tidak perlu pesan.
     }
   }
 
@@ -335,22 +370,66 @@ export default function PublicTicketStatus({
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
       <ConfirmDialog
         open={confirmRatingOpen}
-        title="Tutup Tiket Secara Permanen?"
-        message={`Anda akan memberikan rating ${rating} dari 5 bintang dan menutup tiket ini. Pastikan kendala Anda sudah selesai ditangani.`}
-        confirmLabel="Tutup Tiket & Kirim Rating"
+        title="Tutup tiket ini?"
+        message={`Anda memberi nilai ${rating} dari 5 bintang. Setelah ditutup, tiket ini tidak bisa dibuka lagi. Kalau masalahnya muncul lagi nanti, buat tiket baru.`}
+        confirmLabel="Ya, tutup tiket"
         busy={ratingPending}
         onConfirm={() => void executeRatingSubmit()}
         onCancel={() => setConfirmRatingOpen(false)}
       />
 
+      {justCreated && (
+        <section
+          role="status"
+          className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-5 text-emerald-950 shadow-xs"
+        >
+          <div>
+            <p className="text-lg font-bold">Tiket berhasil dikirim</p>
+            <p className="mt-1 text-sm">
+              Nomor tiket Anda:{" "}
+              <strong className="font-mono tabular-nums">{tiket.nomor_tiket}</strong>.
+              Tim IT sudah menerima laporan Anda.
+            </p>
+          </div>
+          <p className="text-sm">
+            <strong>Penting:</strong> halaman ini adalah tempat melihat
+            perkembangan tiket dan membalas pesan tim IT. Simpan tautannya,
+            misalnya kirim ke chat DingTalk Anda sendiri. Di HP atau komputer
+            ini, tiket juga muncul di bagian &quot;Cek Status Tiket&quot; di
+            halaman depan.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void copyTrackingLink()}
+              className="min-h-11 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
+            >
+              Salin tautan
+            </button>
+            {canShare && (
+              <button
+                type="button"
+                onClick={() => void shareTrackingLink(tiket.nomor_tiket)}
+                className="min-h-11 rounded-lg border border-emerald-700 bg-[var(--surface)] px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                Bagikan ke DingTalk / aplikasi lain
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       <div className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
               {tiket.nomor_tiket}
             </h1>
-            <PrioritasBadge prioritas={tiket.prioritas} />
             <StatusBadge status={tiket.status} />
+            {tiket.prioritas in prioritasLabelAwam && (
+              <span className="text-xs text-[var(--secondary)]">
+                Urgensi: {prioritasLabelAwam[tiket.prioritas as Prioritas]}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -358,7 +437,7 @@ export default function PublicTicketStatus({
               onClick={() => void copyTrackingLink()}
               className="inline-flex min-h-8 items-center rounded-lg border bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
             >
-              Salin Tautan Pelacakan
+              Salin tautan halaman ini
             </button>
             <Link
               href="/lapor"
@@ -382,41 +461,43 @@ export default function PublicTicketStatus({
             Tim IT sedang menunggu respons Anda
           </p>
           <p className="mt-0.5 text-xs">
-            Periksa pesan terbaru di seksi Diskusi &amp; Tindak Lanjut di bawah,
-            lalu kirim balasan atau perbarui password AnyDesk/UV agar tiket
-            otomatis dilanjutkan.
+            Baca pesan terbaru dari tim IT di bagian &quot;Pesan dengan Tim
+            IT&quot; di bawah, lalu kirim balasan. Tiket otomatis dilanjutkan
+            setelah Anda membalas.
           </p>
         </section>
       )}
 
       <section className="grid gap-4 rounded-xl border bg-[var(--surface)] p-5 shadow-xs sm:grid-cols-2">
         <div>
-          <p className="text-xs font-medium text-[var(--muted)]">Site</p>
+          <p className="text-xs font-medium text-[var(--muted)]">Lokasi kantor</p>
           <p className="mt-0.5 text-sm font-medium text-[var(--foreground)]">
             {tiket.site ?? "-"}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-[var(--muted)]">Penanganan</p>
+          <p className="text-xs font-medium text-[var(--muted)]">Cara penanganan</p>
           <p className="mt-0.5 text-sm font-medium text-[var(--foreground)]">
-            {tiket.penanganan === "remote" ? "Remote" : "Onsite"}
+            {tiket.penanganan === "remote"
+              ? "Dibantu dari jarak jauh"
+              : "Teknisi datang ke meja"}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-[var(--muted)]">Waktu Lapor</p>
+          <p className="text-xs font-medium text-[var(--muted)]">Waktu melapor</p>
           <p className="mt-0.5 text-sm font-medium tabular-nums text-[var(--foreground)]">
             {formatDate(tiket.dibuat_pada)}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-[var(--muted)]">Petugas IT</p>
+          <p className="text-xs font-medium text-[var(--muted)]">Petugas IT yang menangani</p>
           <p className="mt-0.5 text-sm font-medium text-[var(--foreground)]">
-            {tiket.it ?? "Belum ditugaskan"}
+            {tiket.it ?? "Belum dipilih, sedang dalam antrean"}
           </p>
         </div>
         {tiket.kunjungan_pada && (
           <p className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-800">
-            Jadwal Kunjungan:{" "}
+            Teknisi dijadwalkan datang:{" "}
             {new Date(`${tiket.kunjungan_pada}T00:00:00.000Z`).toLocaleDateString(
               "id-ID",
               { weekday: "long", dateStyle: "long", timeZone: "UTC" },
@@ -425,20 +506,19 @@ export default function PublicTicketStatus({
         )}
         {tiket.approval_status && tiket.approval_status !== "tidak_perlu" && (
           <p className="sm:col-span-2 text-sm text-[var(--secondary)]">
-            Status Persetujuan GA:{" "}
-            <strong className="capitalize text-[var(--foreground)]">
-              {tiket.approval_status}
+            Persetujuan:{" "}
+            <strong className="text-[var(--foreground)]">
+              {approvalLabels[tiket.approval_status] ?? tiket.approval_status}
             </strong>
           </p>
         )}
         {tiket.status === "menunggu_pengadaan" && (
           <div className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950">
             <p className="font-semibold">
-              Menunggu Pengadaan Sparepart Bulan Depan
+              Menunggu barang pengganti dibeli
             </p>
             <p className="mt-0.5 text-xs">
-              Stok sparepart ({tiket.stock_kode ?? "terkait"}) sedang kosong.
-              Estimasi pengadaan:{" "}
+              Stok barang pengganti sedang habis. Perkiraan barang tersedia:{" "}
               <strong>
                 {formatProcurementEstimate(tiket.estimasi_pengadaan) ??
                   "Awal bulan depan"}
@@ -451,42 +531,32 @@ export default function PublicTicketStatus({
 
       <section className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
         <h2 className="mb-2 text-sm font-semibold text-[var(--foreground)]">
-          Deskripsi Masalah
+          Masalah yang dilaporkan
         </h2>
         <p className="whitespace-pre-wrap text-sm text-[var(--secondary)]">
           {tiket.deskripsi}
         </p>
       </section>
 
-      {(tiket.poin_kesulitan != null || tiket.catatan_solusi) && (
+      {tiket.catatan_solusi && (
         <section className="space-y-3 rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
           <h2 className="text-sm font-semibold text-[var(--foreground)]">
-            Penyelesaian
+            Yang dikerjakan tim IT
           </h2>
-          {tiket.poin_kesulitan != null && (
-            <p className="text-sm text-[var(--secondary)]">
-              Poin kesulitan:{" "}
-              <strong className="tabular-nums text-[var(--foreground)]">
-                {tiket.poin_kesulitan} dari 5
-              </strong>
-            </p>
-          )}
-          {tiket.catatan_solusi && (
-            <div className="rounded-lg border bg-[var(--surface-muted)] p-3.5">
-              <MarkdownSteps content={tiket.catatan_solusi} />
-            </div>
-          )}
+          <div className="rounded-lg border bg-[var(--surface-muted)] p-3.5">
+            <MarkdownSteps content={tiket.catatan_solusi} />
+          </div>
         </section>
       )}
 
       <section className="space-y-4 rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
         <h2 className="text-sm font-semibold text-[var(--foreground)]">
-          Diskusi &amp; Tindak Lanjut ({comments.length})
+          Pesan dengan Tim IT ({comments.length})
         </h2>
 
         {comments.length === 0 ? (
           <p className="rounded-lg border border-dashed bg-[var(--surface-muted)] px-4 py-3 text-xs text-[var(--muted)]">
-            Belum ada pesan balasan antara Anda dan tim IT.
+            Belum ada pesan. Kalau tim IT perlu bertanya, pesannya muncul di sini.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -520,7 +590,7 @@ export default function PublicTicketStatus({
           <form onSubmit={submitReply} className="space-y-3 border-t pt-4">
             <div>
               <label htmlFor="public-reply-input" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
-                Kirim Balasan / Informasi Tambahan ke Tim IT
+                Tulis pesan atau info tambahan untuk tim IT
               </label>
               <textarea
                 id="public-reply-input"
@@ -536,8 +606,8 @@ export default function PublicTicketStatus({
 
             <ImageDropzone
               id="public-reply-attachment"
-              label="Lampiran Gambar (opsional, maks. 5 MB)"
-              helperText="Klik, seret file, atau tekan Ctrl+V untuk melampirkan tangkapan layar."
+              label="Lampirkan foto (opsional, maks. 5 MB)"
+              helperText="Ketuk untuk memilih foto dari HP. Di komputer bisa juga seret file atau tempel screenshot (Ctrl+V)."
               files={replyFile ? [replyFile] : []}
               onChange={(nextFiles) => setReplyFile(nextFiles[0] ?? null)}
               maxFiles={1}
@@ -592,8 +662,8 @@ export default function PublicTicketStatus({
                 className="text-xs font-medium text-blue-700 hover:underline"
               >
                 {showRemoteForm
-                  ? "Sembunyikan form password remote"
-                  : "Perbarui Password AnyDesk / UV"}
+                  ? "Batal kirim password AnyDesk / UltraViewer"
+                  : "Kirim password AnyDesk / UltraViewer baru"}
               </button>
               <button
                 type="submit"
@@ -605,7 +675,7 @@ export default function PublicTicketStatus({
                 }
                 className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
               >
-                {replyBusy ? "Mengirim" : "Kirim Balasan"}
+                {replyBusy ? "Mengirim..." : "Kirim Pesan"}
               </button>
             </div>
           </form>
@@ -622,13 +692,13 @@ export default function PublicTicketStatus({
         >
           <div>
             <h2 className="text-sm font-semibold text-[var(--foreground)]">
-              Tiket sudah selesai. Beri rating layanan:
+              Tim IT menandai masalah Anda sudah beres. Sudah benar-benar beres?
             </h2>
             <p className="mt-0.5 text-xs text-[var(--muted)]">
-              Rating membantu kami meningkatkan kualitas penanganan IT.
+              Kalau sudah, beri nilai lalu tutup tiket. Kalau belum, tulis pesan di bagian &quot;Pesan dengan Tim IT&quot; di atas.
             </p>
           </div>
-          <div className="flex gap-2" aria-label={`Rating ${rating} dari 5`}>
+          <div className="flex gap-1" role="group" aria-label={rating ? `Nilai ${rating} dari 5` : "Ketuk bintang untuk memberi nilai"}>
             {[1, 2, 3, 4, 5].map((star) => (
               <button
                 key={star}
@@ -637,7 +707,7 @@ export default function PublicTicketStatus({
                 aria-pressed={rating === star}
                 disabled={ratingPending}
                 onClick={() => setRating(star)}
-                className={`text-3xl transition-colors disabled:opacity-50 ${
+                className={`min-h-11 min-w-11 text-3xl transition-colors disabled:opacity-50 ${
                   rating >= star
                     ? "text-amber-700"
                     : "text-slate-500 hover:text-amber-700"
@@ -654,10 +724,14 @@ export default function PublicTicketStatus({
           )}
           <button
             type="submit"
-            disabled={ratingPending}
+            disabled={ratingPending || rating === 0}
             className="min-h-10 rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {ratingPending ? "Menutup" : "Tutup Tiket & Kirim Rating"}
+            {ratingPending
+              ? "Menutup..."
+              : rating === 0
+                ? "Pilih bintang dulu"
+                : "Sudah beres, tutup tiket"}
           </button>
         </form>
       )}
@@ -687,7 +761,7 @@ export default function PublicTicketStatus({
 
       <section className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
         <h2 className="mb-3 text-sm font-semibold text-[var(--foreground)]">
-          Riwayat Aktivitas
+          Riwayat tiket
         </h2>
         {detail.events.length ? (
           <ul className="space-y-2.5 text-sm">

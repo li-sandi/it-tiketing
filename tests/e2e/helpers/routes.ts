@@ -32,7 +32,7 @@ export const PUBLIC_ROUTES: PublicRouteSpec[] = [
     expectedBuildClass: "STATIC_COMPLETE",
     expectedMarkers: [
       "Layanan Bantuan IT Debito Jogja",
-      "Target SLA Penanganan",
+      "Perkiraan Waktu Penanganan",
       "/lapor",
       "/login",
     ],

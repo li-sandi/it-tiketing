@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CategoryGroupSelector, {
   type CategoryOption,
 } from "@/components/tiket/CategoryGroupSelector";
+import HandlingChoice, { defaultHandling } from "@/components/tiket/HandlingChoice";
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
@@ -100,6 +101,12 @@ export default function TicketForm({
   const [createdTicketId, setCreatedTicketId] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const shouldResetRef = useRef(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  // Pesan error ada di dekat tombol Kirim; gulir ke sana supaya terlihat.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [error]);
 
   const resetFormState = useCallback(() => {
     setCategoryId("");
@@ -164,12 +171,12 @@ export default function TicketForm({
     event.preventDefault();
 
     if (!kategori) {
-      setError("Pilih kategori terlebih dahulu.");
+      setError("Pilih dulu jenis masalahnya.");
       return;
     }
 
     if (needsAffectedUsers && (jumlahUser === "" || jumlahUser < 1)) {
-      setError("Masukkan jumlah user terdampak (minimal 1).");
+      setError("Isi berapa orang yang ikut terdampak (minimal 1).");
       return;
     }
     if (
@@ -184,7 +191,7 @@ export default function TicketForm({
     }
 
     if (kategori.butuh_foto && !file) {
-      setError("Kategori ini wajib melampirkan foto/screenshot.");
+      setError("Masalah ini perlu foto atau screenshot. Silakan lampirkan satu.");
       return;
     }
     if (
@@ -247,7 +254,8 @@ export default function TicketForm({
 
     const uploads: Array<{ file: File; jenis: "foto" | "foto_remote" }> = [];
     if (file) uploads.push({ file, jenis: "foto" });
-    if (remoteFile) uploads.push({ file: remoteFile, jenis: "foto_remote" });
+    const isRemote = penanganan === "remote";
+    if (remoteFile && isRemote) uploads.push({ file: remoteFile, jenis: "foto_remote" });
 
     for (const item of uploads) {
       try {
@@ -275,10 +283,11 @@ export default function TicketForm({
     }
 
     if (
-      anydeskId.trim() ||
-      anydeskPassword.trim() ||
-      uvId.trim() ||
-      uvPassword.trim()
+      isRemote &&
+      (anydeskId.trim() ||
+        anydeskPassword.trim() ||
+        uvId.trim() ||
+        uvPassword.trim())
     ) {
       try {
         const credResponse = await fetch("/api/tiket/remote-credentials", {
@@ -356,7 +365,9 @@ export default function TicketForm({
           setNomorAset("");
           setFile(null);
           setError(null);
-          setPenanganan("onsite");
+          setPenanganan(
+            defaultHandling(categories.find((c) => c.id === nextId)?.bisa_remote),
+          );
           setAnydeskId("");
           setAnydeskPassword("");
           setUvId("");
@@ -413,10 +424,11 @@ export default function TicketForm({
 
       <div>
         <label htmlFor="description" className="mb-1 block text-sm font-medium">
-          Deskripsi masalah
+          Ceritakan masalahnya
         </label>
         <textarea
           id="description"
+          placeholder="Contoh: Sejak pagi headset tidak ada suara saat telepon. Sudah dicabut-colok tapi tetap sama."
           value={deskripsi}
           onChange={(event) => setDeskripsi(event.target.value)}
           required
@@ -435,7 +447,7 @@ export default function TicketForm({
       {needsAffectedUsers && (
         <div>
           <label htmlFor="affected-users" className="mb-1 block text-sm font-medium">
-            Berapa user yang terdampak?
+            Berapa orang yang mengalami masalah yang sama?
           </label>
           <input
             id="affected-users"
@@ -478,7 +490,7 @@ export default function TicketForm({
       {kategori?.butuh_aset && (
         <div>
           <label htmlFor="asset-number" className="mb-1 block text-sm font-medium">
-            Nomor aset
+            Nomor aset perangkat
           </label>
           <input
             id="asset-number"
@@ -488,6 +500,10 @@ export default function TicketForm({
             required
             className="w-full rounded border px-3 py-2"
           />
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Kode yang tertulis di stiker aset pada perangkat Anda. Kalau tidak
+            menemukan stikernya, tanyakan ke tim IT.
+          </p>
         </div>
       )}
 
@@ -514,7 +530,7 @@ export default function TicketForm({
             key={categoryId}
             id="ticket-photo"
             label="Foto / screenshot masalah (wajib, maks 5 MB)"
-            helperText="Klik, seret file, atau tempel screenshot (Ctrl+V)."
+            helperText="Ketuk untuk memilih foto dari HP. Di komputer bisa juga seret file atau tempel screenshot (Ctrl+V)."
             files={file ? [file] : []}
             onChange={(nextFiles) => setFile(nextFiles[0] ?? null)}
             maxFiles={1}
@@ -525,35 +541,17 @@ export default function TicketForm({
         </div>
       )}
 
-      <fieldset>
-        <legend className="mb-1 block text-sm font-medium">Penanganan</legend>
-        <div className="flex gap-4">
-          {kategori?.bisa_remote && (
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="penanganan"
-                value="remote"
-                checked={penanganan === "remote"}
-                onChange={() => setPenanganan("remote")}
-              />
-              Remote
-            </label>
-          )}
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="penanganan"
-              value="onsite"
-              checked={penanganan === "onsite"}
-              onChange={() => setPenanganan("onsite")}
-            />
-            Onsite
-          </label>
-        </div>
-      </fieldset>
+      {kategori && (
+        <HandlingChoice
+          name="penanganan"
+          bisaRemote={kategori.bisa_remote}
+          value={penanganan}
+          onChange={setPenanganan}
+        />
+      )}
 
       <RemoteCredentialFields
+        hidden={!kategori || penanganan !== "remote"}
         assetNumber={nomorAset}
         anydeskId={anydeskId}
         anydeskPassword={anydeskPassword}
@@ -569,7 +567,11 @@ export default function TicketForm({
       />
 
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p
+          ref={errorRef}
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+        >
           {error}
         </p>
       )}

@@ -31,6 +31,7 @@ import {
   startE2eServer,
   type CreatedPublicTicket,
   type E2eServerHandle,
+  pickCategory,
 } from "./helpers/paket";
 
 const ANY_CREDS = resolveRoleCredentials("any");
@@ -85,7 +86,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
       // 3. Test paste & drop screenshot in ImageDropzone
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const pasted = await dispatchSyntheticPaste(
@@ -123,7 +124,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
         if (meta.hasSiteSelect) {
           await browser.selectOption("#public-site", meta.siteId);
         }
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await browser.fillInput("#public-name", "Budi Pelapor");
         await browser.fillInput("#public-contact", "081234567890");
         await browser.fillInput(
@@ -167,7 +168,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
 
         // 4. Verify real localStorage recent ticket entry & delete on /
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         expect(
           await browser.evalJs<boolean>(
             `Boolean(document.querySelector('a[href="/status/${createdToken}"]'))`,
@@ -210,7 +211,7 @@ describe("Paket Tier 4: 12 Multi-Step Real-World CDP Browser Scenarios", () => {
           })()`,
         );
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         const deleted = await browser.evalJs<boolean>(
           `(() => {
             const btn = Array.from(document.querySelectorAll("main button")).find((b) =>

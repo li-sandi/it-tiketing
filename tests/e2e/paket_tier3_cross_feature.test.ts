@@ -35,6 +35,7 @@ import {
   startE2eServer,
   type CreatedPublicTicket,
   type E2eServerHandle,
+  pickCategory,
 } from "./helpers/paket";
 
 const ANY_CREDS = resolveRoleCredentials("any");
@@ -691,7 +692,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
     await browser.waitForSelector("main form");
     const meta = await extractLaporMeta(server.baseUrl);
     if (meta?.photoCategoryId) {
-      await browser.selectOption("#public-category", meta.photoCategoryId);
+      await pickCategory(browser, { id: meta.photoCategoryId });
       await new Promise((r) => setTimeout(r, 150));
     }
     const ok = await dispatchSyntheticFileDrop(
@@ -789,7 +790,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         await browser.waitForSelector("main");
 
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         expect(
           await browser.evalJs<boolean>(
             `Boolean(document.querySelector('a[href="/status/${ticket.token}"]'))`,
@@ -808,7 +809,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         ).toBe(`/status/${ticket.token}`);
 
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         const cleared = await browser.evalJs<boolean>(
           `(() => {
             const link = document.querySelector('a[href="/status/${ticket.token}"]');

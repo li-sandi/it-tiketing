@@ -1212,22 +1212,73 @@ export async function ensureTicketFormDropzoneVisible(
   );
   if (hasDropzoneInitially) return;
 
-  const photoCatId = await browser.evalJs<string>(
+  const photoCatId = await pickCategory(browser, {
+    match: /error aplikasi kerja|masalah vpn|foto/i,
+  });
+  if (!photoCatId) await pickCategory(browser, { match: /./ });
+}
+
+/**
+ * Pilih kategori di form tiket (publik /lapor maupun /tiket/baru). Form memakai
+ * pemilih dua langkah: tombol kelompok (`data-category-group`) lalu radio
+ * kategori (`data-category-option`). Mengembalikan id kategori yang dipilih,
+ * atau "" kalau tidak ada yang cocok.
+ */
+export async function pickCategory(
+  browser: CdpBrowser,
+  target: { id: string } | { match: RegExp },
+): Promise<string> {
+  const matcher =
+    "id" in target
+      ? `(r) => r.value === ${JSON.stringify(target.id)}`
+      : `(r) => new RegExp(${JSON.stringify(target.match.source)}, ${JSON.stringify(target.match.flags)}).test(r.closest("label")?.textContent ?? "")`;
+  const tryRadio = () =>
+    browser.evalJs<string>(
+      `(() => {
+        const radios = Array.from(document.querySelectorAll('input[type="radio"][data-category-option]'));
+        const hit = radios.find(${matcher});
+        if (!(hit instanceof HTMLInputElement)) return "";
+        hit.click();
+        return hit.value;
+      })()`,
+    );
+  const pause = () => new Promise((r) => setTimeout(r, 150));
+
+  const direct = await tryRadio();
+  if (direct) {
+    await pause();
+    return direct;
+  }
+  const groupCount = await browser.evalJs<number>(
     `(() => {
-      const sel = document.querySelector('#category, main select[id*="category" i], main select');
-      if (!(sel instanceof HTMLSelectElement)) return "";
-      const opts = Array.from(sel.options).filter((o) => o.value);
-      const match =
-        opts.find((o) => /error aplikasi kerja|masalah vpn|foto/i.test(o.textContent ?? "")) ??
-        opts[0];
-      return match ? match.value : "";
+      const back = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Ganti kelompok");
+      if (back instanceof HTMLButtonElement) back.click();
+      return document.querySelectorAll("[data-category-group]").length;
     })()`,
   );
-  if (photoCatId) {
-    await browser.selectOption(
-      '#category, main select[id*="category" i], main select',
-      photoCatId,
+  for (let index = 0; index < groupCount; index += 1) {
+    await pause();
+    await browser.evalJs<boolean>(
+      `(() => {
+        const back = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Ganti kelompok");
+        if (back instanceof HTMLButtonElement) back.click();
+        return true;
+      })()`,
     );
-    await new Promise((r) => setTimeout(r, 150));
+    await pause();
+    await browser.evalJs<boolean>(
+      `(() => {
+        const group = document.querySelectorAll("[data-category-group]")[${index}];
+        if (group instanceof HTMLButtonElement) group.click();
+        return true;
+      })()`,
+    );
+    await pause();
+    const picked = await tryRadio();
+    if (picked) {
+      await pause();
+      return picked;
+    }
   }
+  return "";
 }

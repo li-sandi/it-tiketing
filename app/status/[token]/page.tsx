@@ -34,10 +34,13 @@ function PublicTicketStatusSkeleton() {
 
 async function PublicTicketStatusLoader({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { token } = await params;
+  const justCreated = (await searchParams).baru === "1";
   if (!UUID_PATTERN.test(token)) notFound();
 
   let admin: ReturnType<typeof createAdminClient>;
@@ -229,18 +232,20 @@ async function PublicTicketStatusLoader({
       token={token}
       initialDetail={detail}
       initialError={null}
+      justCreated={justCreated}
     />
   );
 }
 
 export default function PublicTicketStatusPage({
   params,
+  searchParams,
 }: PageProps<"/status/[token]">) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <PublicHeader />
       <Suspense fallback={<PublicTicketStatusSkeleton />}>
-        <PublicTicketStatusLoader params={params} />
+        <PublicTicketStatusLoader params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

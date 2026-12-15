@@ -74,3 +74,11 @@ export function hitungPrioritas(params: {
 
   return prioritasDefault;
 }
+
+// Sebutan prioritas untuk pelapor (bukan staf IT): tanpa kode P0-P3.
+export const prioritasLabelAwam: Record<Prioritas, string> = {
+  P0: "Darurat",
+  P1: "Mendesak",
+  P2: "Sedang",
+  P3: "Biasa",
+};

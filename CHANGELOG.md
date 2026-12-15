@@ -4,6 +4,16 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Halaman publik ramah karyawan awam
+
+- `components/tiket/CategoryGroupSelector.tsx`: pemilih kategori dua langkah (tombol kelompok berbahasa awam, lalu radio kategori). Dropdown dan kode prioritas dihapus dari tampilan pelapor.
+- `components/tiket/HandlingChoice.tsx` (baru): pilihan cara penanganan. Remote jadi default kalau kategori `bisa_remote`. `RemoteCredentialFields` disembunyikan saat onsite (tetap ter-mount agar lookup aset/RAM jalan), dan password/foto remote tidak dikirim saat onsite (form publik dan `TicketForm`).
+- `/status/[token]?baru=1`: kotak "Tiket berhasil dikirim" + salin/bagikan tautan (Web Share). Penanda dihapus dari URL setelah tampil. Istilah awam, poin kesulitan disembunyikan, rating wajib dipilih.
+- Form publik: pesan validasi tampil di bawah isian terkait dan halaman bergulir ke sana. Label kontak "Nama DingTalk, No. HP, atau email". Petunjuk nomor aset dan contoh deskripsi. `/lapor` tidak lagi menampilkan pesan error mentah.
+- Beranda, header publik (menu satu baris di HP), login, `PublicTicketLookup`, `PriorityPreviewBanner`: bahasa awam. `lib/prioritas.ts`: `prioritasLabelAwam`.
+- `SelfCheckPanel`: `\n` literal di artikel wiki ditampilkan sebagai baris baru.
+- Tes e2e: helper `pickCategory` di `tests/e2e/helpers/paket.ts` menggantikan `selectOption("#public-category")`. Marker teks disesuaikan.
+
 ## [2026-12-15] — Admin ganti kata sandi user
 
 - Tombol **Ganti sandi** di Kelola User (`components/admin/UserTable.tsx`).
