@@ -6,7 +6,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 
 ## 15 Desember 2026: Form lapor wajib mengisi ID karyawan
 
-**Status:** belum aktif. Menunggu izin Miko untuk digabung, lalu satu perubahan kecil di database live (menambah tempat penyimpanan ID karyawan).
+**Status:** sudah aktif di server utama (https://it-tiketing.vercel.app) sejak 15 Desember 2026 sore, atas persetujuan Miko. Kolom ID karyawan ditambahkan di database live lebih dulu, lalu kode digabung. Sudah dicek: form Lapor menampilkan isian ID karyawan, dan kiriman dengan ID asal ditolak server.
 
 - **Apa yang berubah:** di form Lapor sekarang ada isian **ID karyawan** yang wajib diisi dengan format Debito: **DB lalu 9 angka** (tahun masuk, bulan masuk, nomor urut), contoh DB250102183. Di komputer letaknya di samping kolom nama, di HP di bawahnya. Tim IT bisa melihat ID ini di halaman detail tiket dan di pesan pemberitahuan tiket baru.
 - **Kenapa:** permintaan Miko, supaya orang di luar kantor tidak bisa sembarangan mengirim tiket, dan setiap pelapor bisa dikenali.
@@ -16,7 +16,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
   - 152 tes otomatis lolos (zona waktu Jakarta dan UTC), termasuk tes format ID baru.
   - Uji coba di database lokal (bukan database kantor): kiriman dengan "250102183" tersimpan sebagai DB250102183 (tiket uji TKT-20261215-0004). Kiriman dengan ID asal ditolak oleh server.
   - Screenshot HP dan desktop ada di folder `docs/laporan-perubahan/bukti/2026-12-15-id-karyawan/`.
-- **Langkah berikutnya:** setelah Miko setuju, perubahan database dijalankan di live dulu, baru kode digabung, supaya form tidak error.
+- **Langkah berikutnya:** kalau nanti iseng dengan ID karangan masih terjadi, bisa dipertimbangkan pencocokan dengan daftar karyawan.
 
 ---
 
