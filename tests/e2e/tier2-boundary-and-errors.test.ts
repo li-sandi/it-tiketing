@@ -284,6 +284,7 @@ describe("Tier 2: Boundary Conditions, Invalid Inputs & Error Handling", () => {
       const form = new FormData();
       form.set("website", "https://spam.example");
       form.set("nama", "Pelapor Valid");
+      form.set("idKaryawan", "DB250102183");
       form.set("siteId", NONEXISTENT_UUID);
       form.set("categoryId", NONEXISTENT_UUID);
       form.set("deskripsi", "Deskripsi gangguan minimal lima karakter");
@@ -426,6 +427,7 @@ describe("Tier 2: Boundary Conditions, Invalid Inputs & Error Handling", () => {
     it("POST /api/tiket/publik rejects empty 0-byte attachment file with 400", async () => {
       const form = new FormData();
       form.set("nama", "Pelapor Uji");
+      form.set("idKaryawan", "DB250102183");
       form.set("siteId", NONEXISTENT_UUID);
       form.set("categoryId", NONEXISTENT_UUID);
       form.set("deskripsi", "Deskripsi valid cukup panjang");

@@ -3,6 +3,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
+import { EMPLOYEE_ID_PATTERN, normalizeEmployeeId } from "@/lib/karyawan";
 import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
 import {
   checkPublicTicketRateLimit,
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
   }
 
   const nama = textField(formData, "nama");
+  const idKaryawan = normalizeEmployeeId(textField(formData, "idKaryawan"));
   const kontak = textField(formData, "kontak");
   const siteId = textField(formData, "siteId");
   const categoryId = textField(formData, "categoryId");
@@ -158,6 +160,12 @@ export async function POST(request: Request) {
 
   if (nama.length < 2 || nama.length > 120) {
     return jsonError("Nama harus berisi 2 sampai 120 karakter.", 400);
+  }
+  if (!EMPLOYEE_ID_PATTERN.test(idKaryawan)) {
+    return jsonError(
+      "ID karyawan wajib diisi dengan format DB + 9 angka, contoh DB250102183.",
+      400,
+    );
   }
   if (kontak.length > 200) {
     return jsonError("Kontak maksimal 200 karakter.", 400);
@@ -381,6 +389,7 @@ export async function POST(request: Request) {
     .insert({
       pembuat_id: null,
       pembuat_nama: nama,
+      pembuat_id_karyawan: idKaryawan,
       pembuat_kontak: kontak || null,
       akses_token: accessToken,
       site_id: site.id,

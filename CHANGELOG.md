@@ -12,6 +12,19 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 - `lib/kategori-label.ts` (baru): label grup berbahasa awam dipindah dari `CategoryGroupSelector` agar dipakai bersama.
 - Tes: `lib/__tests__/antrian-publik.test.ts` (5 tes), termasuk cek kolom sensitif tidak diambil.
 
+---
+
+## [2026-12-15] — ID karyawan wajib di form Lapor
+
+- Migrasi `0038_ticket_employee_id.sql`: kolom `tickets.pembuat_id_karyawan` dengan check format `DB` + 9 angka (bulan 01–12) + grant SELECT kolom ke `authenticated` (mengikuti pola grant per kolom dari 0037).
+- `lib/karyawan.ts`: `normalizeEmployeeId` (huruf besar, buang spasi/tanda hubung, tambah `DB` bila hanya 9 angka) dan `isValidEmployeeId`. Tidak dicocokkan ke daftar karyawan (keputusan Miko).
+- `/api/tiket/publik`: `idKaryawan` wajib dan harus lolos format, disimpan dalam bentuk baku ke `pembuat_id_karyawan`.
+- `PublicTicketForm`: isian "ID karyawan" di samping nama (desktop) / di bawahnya (HP), validasi dengan pesan di bawah isian.
+- Detail tiket (staf/approver) dan notifikasi Telegram tiket baru menampilkan ID karyawan.
+- Tes: semua pembuat form tiket publik di tes unit/e2e ikut mengirim `idKaryawan`.
+
+---
+
 ## [2026-12-15] — Halaman publik ramah karyawan awam
 
 - `components/tiket/CategoryGroupSelector.tsx`: pemilih kategori dua langkah (tombol kelompok berbahasa awam, lalu radio kategori). Dropdown dan kode prioritas dihapus dari tampilan pelapor.
