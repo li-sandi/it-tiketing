@@ -17,6 +17,7 @@ import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
 import ImageDropzone from "@/components/ui/ImageDropzone";
+import { isValidEmployeeId, normalizeEmployeeId } from "@/lib/karyawan";
 import { parseAturanKenaikan } from "@/lib/prioritas";
 import { saveRecentTicket } from "@/lib/recent-tickets";
 import {
@@ -165,9 +166,9 @@ export default function PublicTicketForm({
 
     if (nama.trim().length < 2) return fail("Isi nama lengkap Anda.", "public-name");
     if (!idKaryawan.trim()) return fail("Isi ID karyawan Anda.", "public-employee-id");
-    if (!/^[A-Za-z0-9][A-Za-z0-9./-]{0,39}$/.test(idKaryawan.trim())) {
+    if (!isValidEmployeeId(idKaryawan)) {
       return fail(
-        "ID karyawan hanya boleh berisi huruf, angka, titik, garis miring, atau tanda hubung (tanpa spasi).",
+        "ID karyawan belum sesuai. Formatnya DB lalu 9 angka, contoh DB250102183.",
         "public-employee-id",
       );
     }
@@ -201,7 +202,7 @@ export default function PublicTicketForm({
     setLoading(true);
     const formData = new FormData();
     formData.set("nama", nama);
-    formData.set("idKaryawan", idKaryawan.trim());
+    formData.set("idKaryawan", normalizeEmployeeId(idKaryawan));
     formData.set("kontak", kontak);
     formData.set("siteId", siteId);
     formData.set("categoryId", categoryId);
@@ -295,7 +296,8 @@ export default function PublicTicketForm({
             id="public-employee-id"
             value={idKaryawan}
             onChange={(event) => setIdKaryawan(event.target.value)}
-            maxLength={40}
+            maxLength={20}
+            placeholder="Contoh: DB250102183"
             required
             autoComplete="off"
             autoCapitalize="characters"
@@ -303,7 +305,7 @@ export default function PublicTicketForm({
             className="w-full rounded border px-3 py-2"
           />
           <p id="public-employee-id-hint" className="mt-1 text-xs text-[var(--muted)]">
-            Nomor ID dari kantor, misalnya yang tertulis di kartu karyawan.
+            DB lalu 9 angka (tahun dan bulan masuk kerja, lalu nomor urut).
           </p>
           {fieldError("public-employee-id")}
         </div>

@@ -3,6 +3,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
+import { EMPLOYEE_ID_PATTERN, normalizeEmployeeId } from "@/lib/karyawan";
 import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
 import {
   checkPublicTicketRateLimit,
@@ -16,8 +17,6 @@ import { escapeIlikePattern } from "@/lib/ilike";
 const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// ID karyawan: huruf/angka dengan pemisah titik, garis miring, atau tanda hubung.
-const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9./-]{0,39}$/;
 
 function jsonError(message: string, status: number) {
   return NextResponse.json(
@@ -131,7 +130,7 @@ export async function POST(request: Request) {
   }
 
   const nama = textField(formData, "nama");
-  const idKaryawan = textField(formData, "idKaryawan");
+  const idKaryawan = normalizeEmployeeId(textField(formData, "idKaryawan"));
   const kontak = textField(formData, "kontak");
   const siteId = textField(formData, "siteId");
   const categoryId = textField(formData, "categoryId");
@@ -164,7 +163,7 @@ export async function POST(request: Request) {
   }
   if (!EMPLOYEE_ID_PATTERN.test(idKaryawan)) {
     return jsonError(
-      "ID karyawan wajib diisi (huruf, angka, titik, garis miring, atau tanda hubung; maksimal 40 karakter).",
+      "ID karyawan wajib diisi dengan format DB + 9 angka, contoh DB250102183.",
       400,
     );
   }

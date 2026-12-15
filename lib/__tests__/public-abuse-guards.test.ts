@@ -125,7 +125,7 @@ function mockAdmin(options: { siteUsers: number; threshold: number }) {
 function publicRequest(jumlahUser: string, ipHeader = "203.0.113.9") {
   const form = new FormData();
   form.set("nama", "Pelapor Uji");
-  form.set("idKaryawan", "EMP-001");
+  form.set("idKaryawan", "DB250102183");
   form.set("siteId", SITE_ID);
   form.set("categoryId", CATEGORY_ID);
   form.set("deskripsi", "Internet lambat di seluruh kantor");

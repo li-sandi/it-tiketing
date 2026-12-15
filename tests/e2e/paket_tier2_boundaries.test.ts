@@ -150,7 +150,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       const meta = await extractLaporMeta(server.baseUrl);
       const form = new FormData();
       form.set("nama", "Tester E2E");
-      form.set("idKaryawan", "EMP-001");
+      form.set("idKaryawan", "DB250102183");
       form.set("kontak", "081234567890");
       form.set("siteId", meta?.siteId ?? NONEXISTENT_UUID);
       form.set("categoryId", meta?.photoCategoryId ?? meta?.categoryId ?? NONEXISTENT_UUID);
@@ -175,7 +175,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       const meta = await extractLaporMeta(server.baseUrl);
       const form = new FormData();
       form.set("nama", "Tester E2E");
-      form.set("idKaryawan", "EMP-001");
+      form.set("idKaryawan", "DB250102183");
       form.set("kontak", "081234567890");
       form.set("siteId", meta?.siteId ?? NONEXISTENT_UUID);
       form.set("categoryId", meta?.photoCategoryId ?? meta?.categoryId ?? NONEXISTENT_UUID);
@@ -203,7 +203,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       const meta = await extractLaporMeta(server.baseUrl);
       const form = new FormData();
       form.set("nama", "Tester E2E");
-      form.set("idKaryawan", "EMP-001");
+      form.set("idKaryawan", "DB250102183");
       form.set("kontak", "081234567890");
       form.set("siteId", meta?.siteId ?? NONEXISTENT_UUID);
       form.set("categoryId", meta?.photoCategoryId ?? meta?.categoryId ?? NONEXISTENT_UUID);
@@ -2150,7 +2150,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       const meta = await extractLaporMeta(server.baseUrl);
       const form = new FormData();
       form.set("nama", "Bot E2E");
-      form.set("idKaryawan", "EMP-001");
+      form.set("idKaryawan", "DB250102183");
       form.set("kontak", "081234567890");
       form.set("siteId", meta?.siteId ?? NONEXISTENT_UUID);
       form.set("categoryId", meta?.categoryId ?? NONEXISTENT_UUID);
@@ -2173,7 +2173,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
     it("F18.B2 POST /api/tiket/publik rejects invalid siteId/categoryId UUID with 400", async () => {
       const form = new FormData();
       form.set("nama", "Tester E2E");
-      form.set("idKaryawan", "EMP-001");
+      form.set("idKaryawan", "DB250102183");
       form.set("kontak", "081234567890");
       form.set("siteId", "not-a-uuid");
       form.set("categoryId", "not-a-uuid");
