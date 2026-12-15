@@ -70,7 +70,7 @@ export default function PromoteWikiButton({
           onClick={() => void handlePromote()}
           className="min-h-8 rounded-lg border bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
         >
-          {busy ? "Menyimpan..." : "Jadikan Artikel Wiki / SOP"}
+          {busy ? "Menyimpan" : "Jadikan Artikel Wiki / SOP"}
         </button>
       )}
       {error && (

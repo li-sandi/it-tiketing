@@ -8,8 +8,11 @@ import {
   AppShellMobileDrawer,
   AppShellSidebar,
 } from "@/components/layout/AppShell";
+import CommandPalette from "@/components/layout/CommandPalette";
+import NotificationBell from "@/components/layout/NotificationBell";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { getFeatureFlags } from "@/lib/settings";
+import { createClient } from "@/lib/supabase/server";
 
 function SidebarSkeleton() {
   return (
@@ -52,6 +55,35 @@ function HeaderTitleSkeleton() {
   );
 }
 
+async function loadNavBadges(role: string) {
+  const isStaff = role === "it" || role === "admin";
+  const isInventory = isStaff || role === "ga";
+  if (!isInventory) return { antrian: 0, stok: 0 };
+
+  try {
+    const supabase = await createClient();
+    const [{ count: antrianCount }, { count: stokCount }] = await Promise.all([
+      isStaff
+        ? supabase
+            .from("tickets")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "baru")
+            .is("it_id", null)
+        : Promise.resolve({ count: 0 }),
+      supabase
+        .from("tickets")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "menunggu_pengadaan"),
+    ]);
+    return {
+      antrian: antrianCount ?? 0,
+      stok: stokCount ?? 0,
+    };
+  } catch {
+    return { antrian: 0, stok: 0 };
+  }
+}
+
 async function SidebarSlot() {
   const [profile, flags] = await Promise.all([
     getCurrentUserProfile(),
@@ -59,12 +91,15 @@ async function SidebarSlot() {
   ]);
   if (!profile) redirect("/login");
 
+  const navBadges = await loadNavBadges(profile.peran);
+
   return (
     <AppShellSidebar
       userName={profile.nama ?? profile.email ?? "Pengguna"}
       userEmail={profile.email}
       role={profile.peran}
       showSchedule={flags.sleman_routing_enabled}
+      navBadges={navBadges}
     />
   );
 }
@@ -76,13 +111,39 @@ async function MobileDrawerSlot() {
   ]);
   if (!profile) return null;
 
+  const navBadges = await loadNavBadges(profile.peran);
+
   return (
     <AppShellMobileDrawer
       userName={profile.nama ?? profile.email ?? "Pengguna"}
       userEmail={profile.email}
       role={profile.peran}
       showSchedule={flags.sleman_routing_enabled}
+      navBadges={navBadges}
     />
+  );
+}
+
+async function HeaderTitleSlot() {
+  const profile = await getCurrentUserProfile();
+  return <AppShellHeaderTitle role={profile?.peran} />;
+}
+
+async function HeaderToolsSlot() {
+  const [profile, flags] = await Promise.all([
+    getCurrentUserProfile(),
+    getFeatureFlags(),
+  ]);
+  if (!profile) return null;
+
+  return (
+    <>
+      <CommandPalette
+        role={profile.peran}
+        showSchedule={flags.sleman_routing_enabled}
+      />
+      <NotificationBell userId={profile.id} />
+    </>
   );
 }
 
@@ -112,7 +173,12 @@ export default function AuthenticatedAppLayout({
       }
       headerTitleSlot={
         <Suspense fallback={<HeaderTitleSkeleton />}>
-          <AppShellHeaderTitle />
+          <HeaderTitleSlot />
+        </Suspense>
+      }
+      headerToolsSlot={
+        <Suspense fallback={null}>
+          <HeaderToolsSlot />
         </Suspense>
       }
       headerActionSlot={

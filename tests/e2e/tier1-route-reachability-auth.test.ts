@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fetchManual, parseJsonSafe } from "./helpers/http";
 import {
-  ALL_20_ROUTE_PATTERNS,
+  ALL_22_ROUTE_PATTERNS,
   API_401_ENDPOINTS,
   API_403_ENDPOINTS,
   NONEXISTENT_UUID,
@@ -53,13 +53,13 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
   });
 
   describe("Next.js 16 Build Manifests (.next)", () => {
-    it("registers all 20 application routes in app-path-routes-manifest.json", () => {
+    it("registers all 22 application routes in app-path-routes-manifest.json", () => {
       const appPathRoutes = readNextJson<Record<string, string>>(
         "app-path-routes-manifest.json",
       );
       const registeredRoutes = new Set(Object.values(appPathRoutes));
 
-      for (const route of ALL_20_ROUTE_PATTERNS) {
+      for (const route of ALL_22_ROUTE_PATTERNS) {
         expect(
           registeredRoutes.has(route),
           `Expected route ${route} in .next/app-path-routes-manifest.json`,
@@ -67,7 +67,7 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
       }
     });
 
-    it("verifies prerender-manifest.json v4 classifications (0 dynamic pages; STATIC_COMPLETE on /, /login, /lapor and PPR_RESUMING on 17 routes)", () => {
+    it("verifies prerender-manifest.json v4 classifications (0 dynamic pages; STATIC_COMPLETE on /, /login, /lapor, /panduan and PPR_RESUMING on 18 routes)", () => {
       const manifest = readNextJson<PrerenderManifest>(
         "prerender-manifest.json",
       );
@@ -76,7 +76,7 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
       const routes = manifest.routes ?? {};
       const dynamicRoutes = manifest.dynamicRoutes ?? {};
 
-      for (const staticPath of ["/", "/login"] as const) {
+      for (const staticPath of ["/", "/login", "/panduan"] as const) {
         const entry = routes[staticPath];
         expect(entry, `Expected ${staticPath} in prerender-manifest.json`).toBeDefined();
         expect(
@@ -140,7 +140,7 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
     });
   });
 
-  describe("Public Routes Reachability (4/4)", () => {
+  describe("Public Routes Reachability (5/5)", () => {
     it("GET / returns 200 HTML with portal heading, SLA table, and /lapor + /login links", async () => {
       const res = await fetchManual(server.baseUrl, "/");
       expect(res.status).toBe(200);
@@ -179,6 +179,15 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
       expect(hasStackTrace(res.body)).toBe(false);
     });
 
+    it("GET /panduan returns 200 HTML with public guides heading and /lapor link", async () => {
+      const res = await fetchManual(server.baseUrl, "/panduan");
+      expect(res.status).toBe(200);
+      expect(res.contentType).toContain("text/html");
+      expect(res.body).toContain("Panduan Mandiri");
+      expect(res.body).toContain('href="/lapor"');
+      expect(hasStackTrace(res.body)).toBe(false);
+    });
+
     it("GET /status/[valid-uuid] returns non-500 HTML shell without stack trace", async () => {
       const res = await fetchManual(
         server.baseUrl,
@@ -191,7 +200,7 @@ describe("Tier 1: Build Classification, Route Reachability & Auth Enforcement", 
     });
   });
 
-  describe("Authenticated Routes Unauthenticated Guard (16/16)", () => {
+  describe("Authenticated Routes Unauthenticated Guard (17/17)", () => {
     for (const route of PROTECTED_ROUTES) {
       it(`GET ${route.samplePath} enforces /login redirect without 500 or data leaks`, async () => {
         const res = await fetchManual(server.baseUrl, route.samplePath);

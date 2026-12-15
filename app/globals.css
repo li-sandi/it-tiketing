@@ -7,7 +7,7 @@
   --surface-muted: #f1f5f9;
   --foreground: #0f172a;
   --secondary: #475569;
-  --muted: #64748b;
+  --muted: #526075;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
   --accent: #1d4ed8;
@@ -248,6 +248,7 @@ a.bg-black:hover {
 }
 
 :root[data-theme="dark"] [class~="bg-blue-50"],
+:root[data-theme="dark"] [class~="bg-blue-50/60"],
 :root[data-theme="dark"] [class~="bg-blue-100"],
 :root[data-theme="dark"] [class~="bg-blue-200"] {
   background-color: var(--info-surface);
@@ -385,10 +386,21 @@ a.bg-black:hover {
 
 :root[data-theme="dark"] [class~="hover:text-blue-700"]:hover,
 :root[data-theme="dark"] [class~="hover:text-blue-800"]:hover,
-:root[data-theme="dark"] [class~="hover:text-blue-950"]:hover {
+:root[data-theme="dark"] [class~="hover:text-blue-950"]:hover,
+:root[data-theme="dark"] .group:hover [class~="group-hover:text-blue-700"],
+:root[data-theme="dark"] details[open] [class~="group-open:text-blue-700"] {
   color: var(--info-text);
 }
 
+:root[data-theme="dark"] [class~="hover:border-blue-300"]:hover {
+  border-color: var(--info-border);
+}
+
+:root[data-theme="dark"] [class~="hover:text-red-700"]:hover {
+  color: var(--danger-text);
+}
+
+:root[data-theme="dark"] [class~="hover:text-amber-700"]:hover,
 :root[data-theme="dark"] [class~="hover:text-amber-900"]:hover,
 :root[data-theme="dark"] [class~="hover:text-amber-950"]:hover {
   color: var(--warning-text);

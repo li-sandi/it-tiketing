@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,16 +39,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const user = await getAssetOperator();
   if (!user) return jsonError("Akses IT, Admin, atau GA diperlukan.", 403);
@@ -61,7 +54,7 @@ export async function PATCH(
   } catch {
     return jsonError("Data tidak valid.", 400);
   }
-  if (typeof payload !== "object" || payload === null) {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return jsonError("Data tidak valid.", 400);
   }
 
@@ -70,31 +63,68 @@ export async function PATCH(
     diperbarui_pada: new Date().toISOString(),
   };
 
-  if (typeof r.nama_perangkat === "string" && r.nama_perangkat.trim()) {
-    updates.nama_perangkat = r.nama_perangkat.trim();
+  if ("nama_perangkat" in r) {
+    if (typeof r.nama_perangkat !== "string" || !r.nama_perangkat.trim()) {
+      return jsonError("Nama perangkat tidak valid.", 400);
+    }
+    updates.nama_perangkat = r.nama_perangkat.trim().slice(0, 120);
   }
-  if (typeof r.tipe === "string") updates.tipe = r.tipe;
+  if ("tipe" in r) {
+    if (
+      typeof r.tipe !== "string" ||
+      !["laptop", "pc", "hp", "printer", "jaringan", "lainnya"].includes(r.tipe)
+    ) {
+      return jsonError("Tipe aset tidak valid.", 400);
+    }
+    updates.tipe = r.tipe;
+  }
   if ("ram_gb" in r) {
-    updates.ram_gb =
-      r.ram_gb === null || r.ram_gb === "" ? null : Number(r.ram_gb);
+    if (r.ram_gb === null || r.ram_gb === "") {
+      updates.ram_gb = null;
+    } else {
+      const parsedRam = Number(r.ram_gb);
+      if (!Number.isSafeInteger(parsedRam) || parsedRam < 1 || parsedRam > 1024) {
+        return jsonError("Kapasitas RAM harus berupa bilangan bulat 1 sampai 1024 GB.", 400);
+      }
+      updates.ram_gb = parsedRam;
+    }
+  }
+  if ("site_id" in r) {
+    if (r.site_id === null || r.site_id === "") {
+      updates.site_id = null;
+    } else if (typeof r.site_id === "string" && UUID_PATTERN.test(r.site_id)) {
+      updates.site_id = r.site_id;
+    } else {
+      return jsonError("ID site tidak valid.", 400);
+    }
   }
   if ("pemegang_nama" in r) {
     updates.pemegang_nama =
       typeof r.pemegang_nama === "string" && r.pemegang_nama.trim()
-        ? r.pemegang_nama.trim()
+        ? r.pemegang_nama.trim().slice(0, 120)
         : null;
   }
   if ("anydesk_id" in r) {
     updates.anydesk_id =
       typeof r.anydesk_id === "string" && r.anydesk_id.trim()
-        ? r.anydesk_id.trim()
+        ? r.anydesk_id.trim().slice(0, 120)
         : null;
   }
   if ("uv_id" in r) {
     updates.uv_id =
-      typeof r.uv_id === "string" && r.uv_id.trim() ? r.uv_id.trim() : null;
+      typeof r.uv_id === "string" && r.uv_id.trim()
+        ? r.uv_id.trim().slice(0, 120)
+        : null;
   }
-  if (typeof r.status === "string") updates.status = r.status;
+  if ("status" in r) {
+    if (
+      typeof r.status !== "string" ||
+      !["aktif", "perbaikan", "nonaktif"].includes(r.status)
+    ) {
+      return jsonError("Status aset tidak valid.", 400);
+    }
+    updates.status = r.status;
+  }
 
   const admin = createAdminClient();
   const { error } = await admin.from("assets").update(updates).eq("id", id);
@@ -109,16 +139,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const user = await getAssetOperator();
   if (!user) return jsonError("Akses IT, Admin, atau GA diperlukan.", 403);

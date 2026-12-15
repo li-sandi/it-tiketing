@@ -197,7 +197,7 @@ export default function LoginPage() {
               disabled={loading}
               className="min-h-10 w-full rounded-lg bg-[#1d4ed8] py-2.5 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
             >
-              {loading ? "Memverifikasi akun..." : "Masuk"}
+              {loading ? "Memverifikasi akun" : "Masuk"}
             </button>
           </form>
 

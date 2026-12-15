@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/client-ip";
 import { encryptSecret } from "@/lib/crypto";
+import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
 import {
@@ -9,6 +11,7 @@ import {
 import { getRateLimitSetting } from "@/lib/settings";
 import { prosesNotifikasiTiketBaru } from "@/lib/sleman";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
 const UUID_PATTERN =
@@ -56,28 +59,63 @@ async function rollbackTicket(
   return null;
 }
 
+async function enforcePublicRateLimit(params: {
+  ip: string;
+  bucket: "general";
+  limit: number;
+  windowMinutes: number;
+}): Promise<NextResponse | null> {
+  try {
+    const rateResult = await checkPublicTicketRateLimit(params);
+    if (rateResult.success) return null;
+
+    const secondsRemaining = Math.max(
+      1,
+      Math.ceil((rateResult.reset - Date.now()) / 1000),
+    );
+    console.warn(
+      "Permintaan tiket publik ditolak oleh rate limit:",
+      JSON.stringify({
+        event: "public_ticket_rate_limited",
+        bucket: params.bucket,
+        limit: rateResult.limit,
+        remaining: rateResult.remaining,
+        retryAfterSeconds: secondsRemaining,
+      }),
+    );
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak permintaan. Coba lagi dalam ${Math.ceil(secondsRemaining / 60)} menit.`,
+      },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "X-RateLimit-Limit": String(rateResult.limit),
+          "X-RateLimit-Remaining": String(rateResult.remaining),
+          "Retry-After": String(secondsRemaining),
+        },
+      },
+    );
+  } catch (error) {
+    console.error(
+      "Rate limit tiket publik gagal:",
+      error instanceof Error ? error.message : "Kesalahan rate limit.",
+    );
+    return jsonError("Layanan pengaman form sementara tidak tersedia.", 503);
+  }
+}
+
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_SIZE) {
     return jsonError("Ukuran permintaan maksimal 11 MB.", 413);
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const ip =
-    forwardedFor?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "127.0.0.1";
+  const ip = getClientIp(request);
 
   let formData: FormData;
   try {
@@ -173,6 +211,24 @@ export async function POST(request: Request) {
     return jsonError("Lampiran foto remote tidak valid.", 400);
   }
 
+  let problemImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
+    null;
+  if (file) {
+    problemImageFormat = await validateImageFile(file);
+    if (!problemImageFormat.ok) {
+      return jsonError(problemImageFormat.error, 400);
+    }
+  }
+
+  let remoteImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
+    null;
+  if (remoteFile) {
+    remoteImageFormat = await validateImageFile(remoteFile);
+    if (!remoteImageFormat.ok) {
+      return jsonError(`Foto remote tidak valid: ${remoteImageFormat.error}`, 400);
+    }
+  }
+
   let admin: ReturnType<typeof createAdminClient>;
   try {
     admin = createAdminClient();
@@ -247,82 +303,62 @@ export async function POST(request: Request) {
     return jsonError("Jumlah task tidak berlaku untuk kategori ini.", 400);
   }
 
-  const prioritas = hitungPrioritas({
-    prioritasDefault: category.prioritas_default,
-    aturan: rule,
-    jumlahUserTerdampak: jumlahUser ?? undefined,
-    jumlahUserSite: site.jumlah_user,
-    jumlahTaskVendor: jumlahTask ?? undefined,
-  });
-
-  // Rate limit check (general vs emergency P0 quota)
+  // Rate limit: every anonymous ticket counts against the general per-IP quota.
+  // The priority is derived from reporter-supplied numbers, so it must not
+  // unlock a larger quota.
   const limits = resolveRateLimitNumbers({
     publicLimit: rateLimitSetting.public_limit,
     emergencyLimit: rateLimitSetting.emergency_limit,
     windowMinutes: rateLimitSetting.window_minutes,
   });
-  const isEmergency = prioritas === "P0";
-  try {
-    const rateResult = await checkPublicTicketRateLimit({
-      ip,
-      bucket: isEmergency ? "emergency" : "general",
-      limit: isEmergency ? limits.emergencyLimit : limits.publicLimit,
-      windowMinutes: limits.windowMinutes,
-    });
+  const rateLimited = await enforcePublicRateLimit({
+    ip,
+    bucket: "general",
+    limit: limits.publicLimit,
+    windowMinutes: limits.windowMinutes,
+  });
+  if (rateLimited) return rateLimited;
 
-    if (!rateResult.success) {
-      const secondsRemaining = Math.max(
-        1,
-        Math.ceil((rateResult.reset - Date.now()) / 1000),
+  // A reporter cannot claim more affected users than the site has.
+  const jumlahUserDinilai =
+    jumlahUser !== null && site.jumlah_user > 0
+      ? Math.min(jumlahUser, site.jumlah_user)
+      : jumlahUser;
+
+  const prioritasDihitung = hitungPrioritas({
+    prioritasDefault: category.prioritas_default,
+    aturan: rule,
+    jumlahUserTerdampak: jumlahUserDinilai ?? undefined,
+    jumlahUserSite: site.jumlah_user,
+    jumlahTaskVendor: jumlahTask ?? undefined,
+  });
+
+  // Escalation to P0 pages the IT team, so anonymous escalations are capped
+  // per IP. Past the cap the ticket is still created at its default priority
+  // and IT can raise it after checking.
+  let prioritas = prioritasDihitung;
+  if (prioritasDihitung === "P0" && category.prioritas_default !== "P0") {
+    let klaimDiizinkan = false;
+    try {
+      const klaim = await checkPublicTicketRateLimit({
+        ip,
+        bucket: "p0-claim",
+        limit: Math.min(limits.emergencyLimit, limits.p0ClaimLimit),
+        windowMinutes: limits.windowMinutes,
+      });
+      klaimDiizinkan = klaim.success;
+    } catch (error) {
+      console.error(
+        "Rate limit klaim P0 gagal:",
+        error instanceof Error ? error.message : "Kesalahan rate limit.",
       );
+    }
+    if (!klaimDiizinkan) {
+      prioritas = category.prioritas_default;
       console.warn(
-        "Permintaan tiket publik ditolak oleh rate limit:",
-        JSON.stringify({
-          event: "public_ticket_rate_limited",
-          bucket: isEmergency ? "emergency" : "general",
-          limit: rateResult.limit,
-          remaining: rateResult.remaining,
-          retryAfterSeconds: secondsRemaining,
-        }),
+        "Eskalasi P0 tiket publik ditahan:",
+        JSON.stringify({ event: "public_ticket_p0_claim_capped", categoryId }),
       );
-      return NextResponse.json(
-        {
-          error: `Terlalu banyak permintaan. Coba lagi dalam ${Math.ceil(secondsRemaining / 60)} menit.`,
-        },
-        {
-          status: 429,
-          headers: {
-            "Cache-Control": "no-store",
-            "X-RateLimit-Limit": String(rateResult.limit),
-            "X-RateLimit-Remaining": String(rateResult.remaining),
-            "Retry-After": String(secondsRemaining),
-          },
-        },
-      );
-    }
-  } catch (error) {
-    console.error(
-      "Rate limit tiket publik gagal:",
-      error instanceof Error ? error.message : "Kesalahan rate limit.",
-    );
-    return jsonError("Layanan pengaman form sementara tidak tersedia.", 503);
-  }
-
-  let problemImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
-    null;
-  if (file) {
-    problemImageFormat = await validateImageFile(file);
-    if (!problemImageFormat.ok) {
-      return jsonError(problemImageFormat.error, 400);
-    }
-  }
-
-  let remoteImageFormat: Awaited<ReturnType<typeof validateImageFile>> | null =
-    null;
-  if (remoteFile) {
-    remoteImageFormat = await validateImageFile(remoteFile);
-    if (!remoteImageFormat.ok) {
-      return jsonError(`Foto remote tidak valid: ${remoteImageFormat.error}`, 400);
     }
   }
 
@@ -375,10 +411,11 @@ export async function POST(request: Request) {
   let resolvedAnydeskId = anydeskId;
   let resolvedUvId = uvId;
   if (nomorAset && (!resolvedAnydeskId || !resolvedUvId)) {
+    const escapedAssetNo = escapeIlikePattern(nomorAset);
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")
-      .ilike("nomor_aset", nomorAset)
+      .ilike("nomor_aset", escapedAssetNo)
       .maybeSingle();
     if (!resolvedAnydeskId && registeredAsset?.anydesk_id) {
       resolvedAnydeskId = registeredAsset.anydesk_id;

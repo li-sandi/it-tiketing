@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -12,16 +13,8 @@ function jsonError(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const supabase = await createClient();
   const {
@@ -74,7 +67,12 @@ export async function POST(request: Request) {
   }
 
   const path = `tickets/${ticketId}/${crypto.randomUUID()}.${validated.format.extension}`;
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return jsonError("Konfigurasi server tidak tersedia.", 500);
+  }
   const { error: uploadError } = await admin.storage
     .from("ticket-attachments")
     .upload(path, file, {

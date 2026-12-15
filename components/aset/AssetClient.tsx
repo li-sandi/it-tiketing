@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PrioritasBadge, StatusBadge } from "@/components/tiket/StatusBadge";
+import { useToast } from "@/components/ui/ToastProvider";
 import { buildAssetCsvTemplate } from "@/lib/aset-csv";
 
 type AssetRow = {
@@ -20,6 +23,26 @@ type AssetRow = {
 
 type SiteOption = { id: string; nama: string };
 
+type AssetHistoryTicket = {
+  id: string;
+  nomor_tiket: string;
+  deskripsi: string;
+  prioritas: string;
+  status: string;
+  dibuat_pada: string;
+  selesai_pada: string | null;
+  catatan_solusi: string | null;
+  kategori: string;
+};
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(iso));
+}
+
 export default function AssetClient({
   assets,
   sites,
@@ -28,7 +51,20 @@ export default function AssetClient({
   sites: SiteOption[];
 }) {
   const router = useRouter();
-  const [search, setSearch] = useState("");
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? "";
+  const { toast } = useToast();
+  const [searchOverride, setSearchOverride] = useState<{
+    forUrlQuery: string;
+    value: string;
+  } | null>(null);
+  const search =
+    searchOverride && searchOverride.forUrlQuery === urlQuery
+      ? searchOverride.value
+      : urlQuery;
+  const setSearch = (value: string) => {
+    setSearchOverride({ forUrlQuery: urlQuery, value });
+  };
   const [nomorAset, setNomorAset] = useState("");
   const [namaPerangkat, setNamaPerangkat] = useState("");
   const [tipe, setTipe] = useState("laptop");
@@ -45,6 +81,104 @@ export default function AssetClient({
   const [csvImporting, setCsvImporting] = useState(false);
   const [csvNotice, setCsvNotice] = useState<string | null>(null);
   const [csvErrors, setCsvErrors] = useState<string[]>([]);
+
+  const [historyAsset, setHistoryAsset] = useState<AssetRow | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyTickets, setHistoryTickets] = useState<AssetHistoryTicket[]>([]);
+
+  const [editingAsset, setEditingAsset] = useState<AssetRow | null>(null);
+  const [editNama, setEditNama] = useState("");
+  const [editTipe, setEditTipe] = useState("laptop");
+  const [editRamGb, setEditRamGb] = useState("");
+  const [editSiteId, setEditSiteId] = useState("");
+  const [editPemegang, setEditPemegang] = useState("");
+  const [editAnydesk, setEditAnydesk] = useState("");
+  const [editUv, setEditUv] = useState("");
+  const [editStatus, setEditStatus] = useState("aktif");
+  const [editBusy, setEditBusy] = useState(false);
+
+  useEffect(() => {
+    if (!historyAsset && !editingAsset) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (editingAsset && !editBusy) setEditingAsset(null);
+        else if (historyAsset) setHistoryAsset(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyAsset, editingAsset, editBusy]);
+
+  async function openHistory(asset: AssetRow) {
+    setHistoryAsset(asset);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    setHistoryTickets([]);
+    try {
+      const res = await fetch(`/api/aset/${encodeURIComponent(asset.id)}/history`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        history?: AssetHistoryTicket[];
+      };
+      if (!res.ok) throw new Error(data.error ?? "Gagal memuat riwayat servis.");
+      setHistoryTickets(data.history ?? []);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Gagal memuat riwayat servis.",
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  function openEditModal(asset: AssetRow) {
+    setEditingAsset(asset);
+    setEditNama(asset.nama_perangkat);
+    setEditTipe(asset.tipe);
+    setEditRamGb(asset.ram_gb != null ? String(asset.ram_gb) : "");
+    setEditSiteId(asset.site_id ?? "");
+    setEditPemegang(asset.pemegang_nama ?? "");
+    setEditAnydesk(asset.anydesk_id ?? "");
+    setEditUv(asset.uv_id ?? "");
+    setEditStatus(asset.status);
+  }
+
+  async function handleSaveEdit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingAsset) return;
+    setEditBusy(true);
+    try {
+      const res = await fetch(`/api/aset/${encodeURIComponent(editingAsset.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama_perangkat: editNama,
+          tipe: editTipe,
+          ram_gb: editRamGb === "" ? null : Number(editRamGb),
+          site_id: editSiteId || null,
+          pemegang_nama: editPemegang || null,
+          anydesk_id: editAnydesk || null,
+          uv_id: editUv || null,
+          status: editStatus,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Gagal memperbarui aset.");
+      toast(`Data aset ${editingAsset.nomor_aset} diperbarui.`, "success");
+      setEditingAsset(null);
+      router.refresh();
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : "Gagal memperbarui aset.",
+        "error",
+      );
+    } finally {
+      setEditBusy(false);
+    }
+  }
 
   const visible = assets.filter((a) => {
     if (!search.trim()) return true;
@@ -180,6 +314,15 @@ export default function AssetClient({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => {
+              window.location.assign("/api/aset/export");
+            }}
+            className="inline-flex min-h-9 items-center rounded-lg border bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+          >
+            Export CSV Aset
+          </button>
+          <button
+            type="button"
             onClick={handleDownloadTemplate}
             className="min-h-9 rounded-lg border bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
           >
@@ -259,7 +402,7 @@ export default function AssetClient({
               disabled={csvImporting || !csvText.trim()}
               className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
             >
-              {csvImporting ? "Mengimpor..." : "Proses Import CSV"}
+              {csvImporting ? "Mengimpor" : "Proses Import CSV"}
             </button>
             {csvNotice && (
               <span role="status" className="text-xs font-medium text-emerald-800">
@@ -365,7 +508,7 @@ export default function AssetClient({
           disabled={busy}
           className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
         >
-          {busy ? "Menyimpan..." : "Tambah Aset"}
+          {busy ? "Menyimpan" : "Tambah Aset"}
         </button>
       </form>
 
@@ -380,7 +523,7 @@ export default function AssetClient({
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Cari nomor aset, perangkat, atau pemegang..."
+        placeholder="Cari nomor aset, perangkat, atau pemegang"
         className="w-full rounded-lg border px-3 py-2 text-sm"
       />
 
@@ -394,13 +537,20 @@ export default function AssetClient({
               <th className="px-4 py-3 font-medium">Pemegang</th>
               <th className="px-4 py-3 font-medium">Remote ID</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 text-right font-medium">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {visible.map((a) => (
               <tr key={a.id} className="hover:bg-[var(--surface-muted)]">
                 <td className="px-4 py-3 font-mono text-xs font-medium text-[var(--foreground)]">
-                  {a.nomor_aset}
+                  <button
+                    type="button"
+                    onClick={() => void openHistory(a)}
+                    className="text-left font-semibold text-blue-700 hover:underline"
+                  >
+                    {a.nomor_aset}
+                  </button>
                 </td>
                 <td className="px-4 py-3">
                   <div className="font-medium text-[var(--foreground)]">
@@ -440,11 +590,29 @@ export default function AssetClient({
                     <option value="nonaktif">Nonaktif</option>
                   </select>
                 </td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void openHistory(a)}
+                      className="rounded-lg border bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+                    >
+                      Riwayat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(a)}
+                      className="rounded-lg border bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </td>
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--muted)]">
+                <td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">
                   Belum ada data aset yang cocok.
                 </td>
               </tr>
@@ -452,6 +620,269 @@ export default function AssetClient({
           </tbody>
         </table>
       </div>
+
+      {historyAsset && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Riwayat servis ${historyAsset.nomor_aset}`}
+        >
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+            onClick={() => setHistoryAsset(null)}
+          />
+          <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l bg-[var(--surface)] shadow-xl">
+            <div className="flex items-center justify-between border-b px-5 py-4">
+              <div>
+                <p className="font-mono text-xs font-semibold text-blue-700">
+                  {historyAsset.nomor_aset}
+                </p>
+                <h2 className="text-base font-semibold text-[var(--foreground)]">
+                  Riwayat Servis: {historyAsset.nama_perangkat}
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Pemegang: {historyAsset.pemegang_nama ?? "-"} · RAM:{" "}
+                  {historyAsset.ram_gb != null ? `${historyAsset.ram_gb} GB` : "-"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryAsset(null)}
+                className="min-h-8 rounded-lg border bg-[var(--surface)] px-3 py-1 text-xs font-medium hover:bg-[var(--surface-muted)]"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              {historyLoading ? (
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-20 rounded-xl bg-[var(--surface-muted)]" />
+                  <div className="h-20 rounded-xl bg-[var(--surface-muted)]" />
+                </div>
+              ) : historyError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {historyError}
+                </p>
+              ) : historyTickets.length === 0 ? (
+                <p className="rounded-xl border border-dashed bg-[var(--surface-muted)] p-5 text-center text-sm text-[var(--muted)]">
+                  Belum ada riwayat tiket perbaikan untuk aset ini.
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-[var(--secondary)]">
+                    Total {historyTickets.length} tiket tercatat pada perangkat ini
+                  </p>
+                  <ul className="space-y-3">
+                    {historyTickets.map((t) => (
+                      <li
+                        key={t.id}
+                        className="space-y-1.5 rounded-xl border bg-[var(--surface-muted)] p-3.5 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            href={`/tiket/${t.id}`}
+                            className="font-mono text-xs font-semibold text-blue-700 hover:underline"
+                          >
+                            {t.nomor_tiket}
+                          </Link>
+                          <div className="flex items-center gap-1.5">
+                            <PrioritasBadge prioritas={t.prioritas} />
+                            <StatusBadge status={t.status} />
+                          </div>
+                        </div>
+                        <p className="font-medium text-[var(--foreground)]">
+                          {t.kategori}
+                        </p>
+                        <p className="line-clamp-2 text-xs text-[var(--secondary)]">
+                          {t.deskripsi}
+                        </p>
+                        {t.catatan_solusi && (
+                          <p className="rounded border bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--secondary)]">
+                            Solusi: {t.catatan_solusi}
+                          </p>
+                        )}
+                        <p className="tabular-nums text-[11px] text-[var(--muted)]">
+                          Masuk: {formatDate(t.dibuat_pada)}
+                          {t.selesai_pada ? ` · Selesai: ${formatDate(t.selesai_pada)}` : ""}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {editingAsset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit aset ${editingAsset.nomor_aset}`}
+        >
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+            onClick={() => {
+              if (!editBusy) setEditingAsset(null);
+            }}
+          />
+          <form
+            onSubmit={handleSaveEdit}
+            className="relative z-10 w-full max-w-lg space-y-4 rounded-xl border bg-[var(--surface)] p-6 shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="font-mono text-xs font-semibold text-blue-700">
+                  {editingAsset.nomor_aset}
+                </p>
+                <h2 className="text-base font-semibold text-[var(--foreground)]">
+                  Edit Data Inventaris Aset
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={editBusy}
+                onClick={() => setEditingAsset(null)}
+                className="text-xs font-medium text-[var(--muted)] hover:underline"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label htmlFor="edit-asset-name" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  Nama / Model Perangkat
+                </label>
+                <input
+                  id="edit-asset-name"
+                  required
+                  value={editNama}
+                  onChange={(e) => setEditNama(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-asset-type" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  Tipe Perangkat
+                </label>
+                <select
+                  id="edit-asset-type"
+                  value={editTipe}
+                  onChange={(e) => setEditTipe(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                >
+                  <option value="laptop">Laptop</option>
+                  <option value="pc">PC</option>
+                  <option value="hp">Handphone</option>
+                  <option value="printer">Printer</option>
+                  <option value="jaringan">Jaringan</option>
+                  <option value="lainnya">Lainnya</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-asset-ram" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  RAM (GB)
+                </label>
+                <input
+                  id="edit-asset-ram"
+                  type="number"
+                  min={1}
+                  max={1024}
+                  value={editRamGb}
+                  onChange={(e) => setEditRamGb(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-asset-holder" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  Pemegang
+                </label>
+                <input
+                  id="edit-asset-holder"
+                  value={editPemegang}
+                  onChange={(e) => setEditPemegang(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-asset-site" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  Site
+                </label>
+                <select
+                  id="edit-asset-site"
+                  value={editSiteId}
+                  onChange={(e) => setEditSiteId(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                >
+                  <option value="">Tidak ditentukan</option>
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nama}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-asset-anydesk" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  ID AnyDesk Statis
+                </label>
+                <input
+                  id="edit-asset-anydesk"
+                  value={editAnydesk}
+                  onChange={(e) => setEditAnydesk(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-asset-uv" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  ID UltraViewer Statis
+                </label>
+                <input
+                  id="edit-asset-uv"
+                  value={editUv}
+                  onChange={(e) => setEditUv(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="edit-asset-status" className="mb-1 block text-xs font-medium text-[var(--secondary)]">
+                  Status Aset
+                </label>
+                <select
+                  id="edit-asset-status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                >
+                  <option value="aktif">Aktif</option>
+                  <option value="perbaikan">Perbaikan</option>
+                  <option value="nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={editBusy}
+                onClick={() => setEditingAsset(null)}
+                className="min-h-9 rounded-lg border bg-[var(--surface)] px-4 py-1.5 text-sm font-medium hover:bg-[var(--surface-muted)]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
+              >
+                {editBusy ? "Menyimpan" : "Simpan Perubahan"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

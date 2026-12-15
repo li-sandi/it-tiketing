@@ -55,6 +55,12 @@ export const PUBLIC_ROUTES: PublicRouteSpec[] = [
     ],
   },
   {
+    routePattern: "/panduan",
+    samplePath: "/panduan",
+    expectedBuildClass: "STATIC_COMPLETE",
+    expectedMarkers: ["Panduan Mandiri", "/lapor"],
+  },
+  {
     routePattern: "/status/[token]",
     samplePath: `/status/${NONEXISTENT_UUID}`,
     expectedBuildClass: "PPR_RESUMING",
@@ -69,6 +75,13 @@ export const PROTECTED_ROUTES: ProtectedRouteSpec[] = [
     expectedBuildClass: "PPR_RESUMING",
     requiredRole: "any",
     sidebarLabel: "Dashboard",
+  },
+  {
+    routePattern: "/profil",
+    samplePath: "/profil",
+    expectedBuildClass: "PPR_RESUMING",
+    requiredRole: "any",
+    sidebarLabel: "Profil & Akun",
   },
   {
     routePattern: "/antrian",
@@ -177,23 +190,26 @@ export const PROTECTED_ROUTES: ProtectedRouteSpec[] = [
   },
 ];
 
-export const ALL_20_ROUTE_PATTERNS: string[] = [
+export const ALL_22_ROUTE_PATTERNS: string[] = [
   ...PUBLIC_ROUTES.map((r) => r.routePattern),
   ...PROTECTED_ROUTES.map((r) => r.routePattern),
 ];
+
+/** @deprecated Use ALL_22_ROUTE_PATTERNS */
+export const ALL_20_ROUTE_PATTERNS: string[] = ALL_22_ROUTE_PATTERNS;
 
 export const API_401_ENDPOINTS: ApiEndpointSpec[] = [
   {
     method: "GET",
     path: "/api/laporan/export",
     expectedUnauthStatus: 401,
-    expectsNoStore: false,
+    expectsNoStore: true,
   },
   {
     method: "GET",
     path: "/api/stok",
     expectedUnauthStatus: 401,
-    expectsNoStore: false,
+    expectsNoStore: true,
   },
   {
     method: "POST",
@@ -314,6 +330,70 @@ export const API_401_ENDPOINTS: ApiEndpointSpec[] = [
     path: "/api/notifications/subscribe",
     expectedUnauthStatus: 401,
     expectsNoStore: true,
+  },
+  {
+    method: "GET",
+    path: "/api/notifications/subscribe",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "GET",
+    path: "/api/notifications",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "PATCH",
+    path: "/api/notifications",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+    body: { markAll: true },
+  },
+  {
+    method: "POST",
+    path: "/api/notifications/test",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+    body: {},
+  },
+  {
+    method: "GET",
+    path: "/api/search?q=tiket",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "GET",
+    path: `/api/tiket/${NONEXISTENT_UUID}/comments`,
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "POST",
+    path: `/api/tiket/${NONEXISTENT_UUID}/comments`,
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+    body: { isi: "test" },
+  },
+  {
+    method: "GET",
+    path: `/api/aset/${NONEXISTENT_UUID}/history`,
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "GET",
+    path: "/api/aset/export",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+  },
+  {
+    method: "POST",
+    path: "/api/stok/restore-tickets",
+    expectedUnauthStatus: 401,
+    expectsNoStore: true,
+    body: { stockKode: "ram" },
   },
 ];
 

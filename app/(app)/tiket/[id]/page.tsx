@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import ApprovalActions from "@/components/tiket/ApprovalActions";
+import AttachmentGallery from "@/components/tiket/AttachmentGallery";
 import MergeTicketPanel from "@/components/tiket/MergeTicketPanel";
 import PromoteWikiButton from "@/components/tiket/PromoteWikiButton";
 import RemoteCredentialPanel from "@/components/tiket/RemoteCredentialPanel";
@@ -9,11 +10,14 @@ import SlaTimer from "@/components/tiket/SlaTimer";
 import { PrioritasBadge, StatusBadge } from "@/components/tiket/StatusBadge";
 import StockConsumeButton from "@/components/tiket/StockConsumeButton";
 import TicketActions from "@/components/tiket/TicketActions";
+import TicketThread, { type TicketCommentItem } from "@/components/tiket/TicketThread";
 import UserRatingForm from "@/components/tiket/UserRatingForm";
+import MarkdownSteps from "@/components/ui/MarkdownSteps";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { getCategoryById } from "@/lib/data/categories";
 import { getSiteById } from "@/lib/data/sites";
 import { getStockByKode } from "@/lib/data/stocks";
+import { getWikiArticles } from "@/lib/data/wiki";
 import { formatProcurementEstimate } from "@/lib/stok";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -164,36 +168,54 @@ async function TicketAttachmentsPanel({ ticketId }: { ticketId: string }) {
   );
 
   return (
-    <section className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
-      <h2 className="mb-3 text-sm font-semibold text-[var(--foreground)]">
-        Lampiran
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {attachmentsWithUrl.map((attachment) =>
-          attachment.url ? (
-            <a
-              key={attachment.id}
-              href={attachment.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block overflow-hidden rounded-lg border hover:opacity-90"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={attachment.url}
-                alt="Lampiran foto tiket"
-                className="h-44 w-full object-cover"
-              />
-            </a>
-          ) : (
-            <p key={attachment.id} role="alert" className="text-sm text-red-700">
-              Gagal membuat tautan lampiran:{" "}
-              {attachment.error ?? "URL file tidak tersedia."}
-            </p>
-          ),
-        )}
-      </div>
-    </section>
+    <AttachmentGallery
+      attachments={attachmentsWithUrl.map((a) => ({
+        id: a.id,
+        url: a.url,
+        error: a.error,
+        caption: "Lampiran foto tiket",
+      }))}
+    />
+  );
+}
+
+async function TicketThreadPanel({
+  ticketId,
+  status,
+  isStaff,
+  isCreator,
+  canUpdateRemote,
+}: {
+  ticketId: string;
+  status: string;
+  isStaff: boolean;
+  isCreator: boolean;
+  canUpdateRemote: boolean;
+}) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("ticket_comments")
+    .select(
+      "id, ticket_id, aktor_id, penulis_nama, penulis_peran, is_internal, isi, dibuat_pada",
+    )
+    .eq("ticket_id", ticketId)
+    .order("dibuat_pada", { ascending: true });
+
+  if (!isStaff) {
+    query = query.eq("is_internal", false);
+  }
+
+  const { data: comments } = await query;
+
+  return (
+    <TicketThread
+      ticketId={ticketId}
+      initialComments={(comments ?? []) as TicketCommentItem[]}
+      status={status}
+      isStaff={isStaff}
+      isCreator={isCreator}
+      canUpdateRemote={canUpdateRemote}
+    />
   );
 }
 
@@ -406,7 +428,7 @@ async function TicketDetailCore({
     ),
   );
 
-  const [categoryResult, siteResult, stockItem, { data: coreUsers }] =
+  const [categoryResult, siteResult, stockItem, { data: coreUsers }, wikiTemplates] =
     await Promise.all([
       getCategoryById(ticket.category_id).then(
         (data) => ({ data, error: null as string | null }),
@@ -431,6 +453,18 @@ async function TicketDetailCore({
       coreIds.length > 0
         ? supabase.from("users").select("id, nama").in("id", coreIds)
         : Promise.resolve({ data: [] }),
+      isStaff
+        ? getWikiArticles({ includeDrafts: false, includeInternal: true })
+            .then((rows) =>
+              rows.map((row) => ({
+                id: row.id,
+                judul: row.judul,
+                grup: row.grup,
+                solusi: row.solusi,
+              })),
+            )
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
   const category = categoryResult.data;
@@ -650,9 +684,9 @@ async function TicketDetailCore({
             </p>
           )}
           {ticket.catatan_solusi && (
-            <p className="whitespace-pre-wrap text-sm text-[var(--secondary)]">
-              {ticket.catatan_solusi}
-            </p>
+            <div className="rounded-lg border bg-[var(--surface-muted)] p-3.5">
+              <MarkdownSteps content={ticket.catatan_solusi} />
+            </div>
           )}
           {isStaff && ticket.catatan_solusi && (
             <PromoteWikiButton
@@ -684,7 +718,14 @@ async function TicketDetailCore({
           label="SLA Respons"
           mulai={ticket.dibuat_pada}
           batas={ticket.sla_respon_batas}
-          berhenti={["diproses", "selesai", "ditutup"].includes(status)}
+          berhenti={[
+            "diproses",
+            "selesai",
+            "ditutup",
+            "menunggu_user",
+            "menunggu_pengadaan",
+            "dijadwalkan_kunjungan",
+          ].includes(status)}
         />
         <p className="pt-2 text-xs text-[var(--muted)]">
           Batas resolusi: {formatDate(ticket.sla_resolusi_batas)}
@@ -745,6 +786,7 @@ async function TicketDetailCore({
               assigneeId={ticket.it_id}
               userId={profile.id}
               role={role}
+              cannedResponses={wikiTemplates}
             />
           )}
           {isCreator && status === "selesai" && (
@@ -755,7 +797,7 @@ async function TicketDetailCore({
               Rating pembuat:{" "}
               <span
                 aria-label={`${ticket.rating} dari 5 bintang`}
-                className="text-lg text-yellow-500"
+                className="text-lg text-amber-700"
               >
                 {"★".repeat(ticket.rating)}
               </span>
@@ -766,6 +808,20 @@ async function TicketDetailCore({
           )}
         </section>
       )}
+
+      <Suspense
+        fallback={
+          <div className="h-32 animate-pulse rounded-xl border bg-[var(--surface)]" />
+        }
+      >
+        <TicketThreadPanel
+          ticketId={ticket.id}
+          status={status}
+          isStaff={isStaff}
+          isCreator={isCreator}
+          canUpdateRemote={ticket.penanganan === "remote" || Boolean(ticket.nomor_aset)}
+        />
+      </Suspense>
 
       <Suspense fallback={<EventsSkeleton />}>
         <TicketEventsPanel ticketId={ticket.id} seedEntries={seedEntries} />

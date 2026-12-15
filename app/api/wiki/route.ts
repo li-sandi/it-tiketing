@@ -1,7 +1,11 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function jsonError(error: string, status: number) {
   return NextResponse.json(
@@ -24,7 +28,7 @@ export async function GET(request: Request) {
   let query = supabase
     .from("knowledge_articles")
     .select(
-      "id, judul, grup, category_id, masalah, solusi, kata_kunci, sumber_ticket_id, status, dibuat_pada, diperbarui_pada",
+      "id, judul, grup, category_id, masalah, solusi, kata_kunci, sumber_ticket_id, status, is_internal, dibuat_pada, diperbarui_pada",
     )
     .order("diperbarui_pada", { ascending: false })
     .limit(100);
@@ -41,16 +45,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const supabase = await createClient();
   const {
@@ -73,7 +69,7 @@ export async function POST(request: Request) {
   } catch {
     return jsonError("Data artikel tidak valid.", 400);
   }
-  if (typeof payload !== "object" || payload === null) {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return jsonError("Data artikel tidak valid.", 400);
   }
 
@@ -82,15 +78,46 @@ export async function POST(request: Request) {
   const grup = typeof record.grup === "string" ? record.grup.trim() : "Lainnya";
   const masalah = typeof record.masalah === "string" ? record.masalah.trim() : "";
   const solusi = typeof record.solusi === "string" ? record.solusi.trim() : "";
-  const status = record.status === "published" ? "published" : "draft";
-  const categoryId =
-    typeof record.category_id === "string" && record.category_id
-      ? record.category_id
-      : null;
-  const sumberTicketId =
-    typeof record.sumber_ticket_id === "string" && record.sumber_ticket_id
-      ? record.sumber_ticket_id
-      : null;
+  let status: "draft" | "published" = "draft";
+  if ("status" in record && record.status !== undefined) {
+    if (record.status !== "draft" && record.status !== "published") {
+      return jsonError("Status artikel tidak valid.", 400);
+    }
+    status = record.status;
+  }
+  const isInternal = record.is_internal === true;
+
+  let categoryId: string | null = null;
+  if (
+    "category_id" in record &&
+    record.category_id !== undefined &&
+    record.category_id !== null &&
+    record.category_id !== ""
+  ) {
+    if (
+      typeof record.category_id !== "string" ||
+      !UUID_PATTERN.test(record.category_id.trim())
+    ) {
+      return jsonError("ID kategori tidak valid.", 400);
+    }
+    categoryId = record.category_id.trim();
+  }
+
+  let sumberTicketId: string | null = null;
+  if (
+    "sumber_ticket_id" in record &&
+    record.sumber_ticket_id !== undefined &&
+    record.sumber_ticket_id !== null &&
+    record.sumber_ticket_id !== ""
+  ) {
+    if (
+      typeof record.sumber_ticket_id !== "string" ||
+      !UUID_PATTERN.test(record.sumber_ticket_id.trim())
+    ) {
+      return jsonError("ID tiket sumber tidak valid.", 400);
+    }
+    sumberTicketId = record.sumber_ticket_id.trim();
+  }
   const kataKunci = Array.isArray(record.kata_kunci)
     ? record.kata_kunci
         .filter((k): k is string => typeof k === "string")
@@ -125,6 +152,7 @@ export async function POST(request: Request) {
       kata_kunci: kataKunci,
       sumber_ticket_id: sumberTicketId,
       status,
+      is_internal: isInternal,
       dibuat_oleh: user.id,
     })
     .select("*")

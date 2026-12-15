@@ -29,11 +29,45 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Generate Next.js route types
+        run: npx next typegen
+
       - name: Run TypeScript typecheck
         run: npx tsc --noEmit
 
-      - name: Build Next.js production bundle
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key-for-build-check
-        run: npm run build
+  # Pages prerender real data at build time, so the build runs against a
+  # local Supabase stack with every migration replayed.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase with all migrations
+        run: supabase start
+
+      - name: Run role lockdown tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            -q -v ON_ERROR_STOP=1 -f supabase/tests/postgrest_lockdown.sql
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js production bundle against local Supabase
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export CRON_SECRET=dummy-cron-secret-for-build-check
+          npm run build

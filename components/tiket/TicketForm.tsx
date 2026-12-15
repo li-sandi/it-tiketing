@@ -9,6 +9,7 @@ import CategoryGroupSelector, {
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
+import ImageDropzone from "@/components/ui/ImageDropzone";
 import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
 import {
   formatProcurementEstimate,
@@ -82,7 +83,6 @@ export default function TicketForm({
   const [jumlahTask, setJumlahTask] = useState<number | "">("");
   const [nomorAset, setNomorAset] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
   const [penanganan, setPenanganan] = useState<"remote" | "onsite">("onsite");
   const [anydeskId, setAnydeskId] = useState("");
   const [anydeskPassword, setAnydeskPassword] = useState("");
@@ -108,7 +108,6 @@ export default function TicketForm({
     setJumlahTask("");
     setNomorAset("");
     setFile(null);
-    setFileError(null);
     setPenanganan("onsite");
     setAnydeskId("");
     setAnydeskPassword("");
@@ -356,7 +355,7 @@ export default function TicketForm({
           setJumlahTask("");
           setNomorAset("");
           setFile(null);
-          setFileError(null);
+          setError(null);
           setPenanganan("onsite");
           setAnydeskId("");
           setAnydeskPassword("");
@@ -493,8 +492,8 @@ export default function TicketForm({
       )}
 
       {ramWarning && (
-        <div className="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm">
-          <p className="font-medium text-yellow-800">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-medium text-amber-950">
             Perangkat {ramWarning.assetName ?? nomorAset} terdeteksi memiliki RAM{" "}
             {ramWarning.ramGb} GB.
           </p>
@@ -511,55 +510,18 @@ export default function TicketForm({
 
       {kategori?.butuh_foto && (
         <div>
-          <label htmlFor="ticket-photo" className="mb-1 block text-sm font-medium">
-            Foto / screenshot masalah (wajib, maksimal 5 MB)
-          </label>
-          <input
+          <ImageDropzone
             key={categoryId}
             id="ticket-photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={async (event) => {
-              const selectedFile = event.target.files?.[0] ?? null;
-              if (!selectedFile) {
-                setFile(null);
-                setFileError(null);
-                return;
-              }
-              if (!IMAGE_EXTENSIONS[selectedFile.type]) {
-                setFile(null);
-                setFileError(
-                  "File harus berupa gambar JPEG, PNG, WebP, atau GIF.",
-                );
-                return;
-              }
-              if (selectedFile.size > MAX_ATTACHMENT_SIZE) {
-                setFile(null);
-                setFileError("Ukuran file maksimal 5 MB.");
-                return;
-              }
-              if (!(await hasSupportedImageSignature(selectedFile))) {
-                setFile(null);
-                setFileError(
-                  "Isi file tidak cocok dengan format gambar yang dipilih.",
-                );
-                return;
-              }
-              setFileError(null);
-              setFile(selectedFile);
-            }}
-            className="w-full text-sm"
+            label="Foto / screenshot masalah (wajib, maks 5 MB)"
+            helperText="Klik, seret file, atau tempel screenshot (Ctrl+V)."
+            files={file ? [file] : []}
+            onChange={(nextFiles) => setFile(nextFiles[0] ?? null)}
+            maxFiles={1}
+            maxSizeMB={5}
+            required
+            enableGlobalPaste
           />
-          {file && (
-            <p className="mt-1 text-xs text-gray-600">
-              Terpilih: {file.name} ({(file.size / 1024).toFixed(0)} KB)
-            </p>
-          )}
-          {fileError && (
-            <p role="alert" className="mt-1 text-xs text-red-600">
-              {fileError}
-            </p>
-          )}
         </div>
       )}
 
@@ -628,9 +590,9 @@ export default function TicketForm({
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded bg-black py-2 text-white hover:bg-gray-800 disabled:opacity-50"
+          className="min-h-10 w-full rounded-lg bg-[#1d4ed8] py-2 text-sm font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
         >
-          {loading ? "Mengirim..." : "Kirim Tiket"}
+          {loading ? "Mengirim" : "Kirim Tiket"}
         </button>
       )}
     </form>

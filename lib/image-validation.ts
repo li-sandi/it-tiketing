@@ -45,6 +45,24 @@ export const IMAGE_FORMATS = [
 
 export type ImageFormat = (typeof IMAGE_FORMATS)[number];
 
+export function detectImageFormat(
+  header: Uint8Array,
+  mimeType: string,
+): ImageFormat | null {
+  const normalizedType = mimeType.trim().toLowerCase();
+  if (!normalizedType) {
+    return (
+      IMAGE_FORMATS.find((candidate) => candidate.matches(header)) ?? null
+    );
+  }
+  return (
+    IMAGE_FORMATS.find(
+      (candidate) =>
+        candidate.mimeType === normalizedType && candidate.matches(header),
+    ) ?? null
+  );
+}
+
 export async function validateImageFile(file: File): Promise<
   | { ok: true; format: ImageFormat }
   | { ok: false; error: string }
@@ -56,11 +74,7 @@ export async function validateImageFile(file: File): Promise<
     };
   }
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const format =
-    IMAGE_FORMATS.find(
-      (candidate) =>
-        candidate.mimeType === file.type && candidate.matches(header),
-    ) ?? null;
+  const format = detectImageFormat(header, file.type);
 
   if (!format) {
     return {

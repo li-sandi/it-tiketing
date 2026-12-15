@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AntrianLoading from "@/app/(app)/antrian/loading";
 import ItStatusToggle from "@/components/it/ItStatusToggle";
+import QueueRealtimeBanner from "@/components/tiket/QueueRealtimeBanner";
 import TicketBoardClient from "@/components/tiket/TicketBoardClient";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ async function AntrianContent() {
   }
 
   const ticketFields =
-    "id, nomor_tiket, deskripsi, prioritas, aging_level, status, dibuat_pada, categories(nama), sites(nama)";
+    "id, nomor_tiket, deskripsi, prioritas, aging_level, status, dibuat_pada, sla_respon_batas, sla_resolusi_batas, sla_paused_at, it_id, categories(nama), sites(nama)";
   let queueQuery = supabase
     .from("tickets")
     .select(ticketFields)
@@ -83,12 +84,17 @@ async function AntrianContent() {
       site: getRelationName(ticket.sites),
       deskripsi: ticket.deskripsi,
       aging_level: ticket.aging_level,
+      sla_respon_batas: ticket.sla_respon_batas,
+      sla_resolusi_batas: ticket.sla_resolusi_batas,
+      sla_paused_at: ticket.sla_paused_at,
+      it_id: ticket.it_id,
       canOpen: true,
     }));
   }
 
   return (
     <>
+      <QueueRealtimeBanner />
       {profile.peran === "it" && (
         <ItStatusToggle initialStatus={myStatusRow?.status ?? "free"} />
       )}
@@ -107,6 +113,7 @@ async function AntrianContent() {
             emptyMessage="Tidak ada tiket baru di antrian."
             showSite
             showDescription
+            enableQuickClaim
           />
         )}
       </section>
@@ -125,6 +132,7 @@ async function AntrianContent() {
             emptyMessage="Tidak ada tiket yang menunggu pengadaan sparepart."
             showSite
             showDescription
+            enableQuickClaim
           />
         )}
       </section>

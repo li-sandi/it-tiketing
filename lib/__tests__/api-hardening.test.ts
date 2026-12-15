@@ -58,6 +58,7 @@ vi.mock("@/lib/rate-limit", () => ({
   resolveRateLimitNumbers: vi.fn(() => ({
     publicLimit: 20,
     emergencyLimit: 100,
+    p0ClaimLimit: 3,
     windowMinutes: 15,
   })),
 }));

@@ -3,7 +3,6 @@ import {
   CdpBrowser,
   DROPZONE_SELECTORS,
   IS_LIVE_DB,
-  NONEXISTENT_UUID,
   SOFT_NAV_BUDGET_MS,
   WARM_RSC_LATENCY_BUDGET_MS,
   adjustStockViaApi,
@@ -119,11 +118,11 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         expect(pubRes.body).toContain("diproses");
         expect(pubRes.body).toContain(replyText);
       } finally {
-        await resolveAndCloseTicketViaUi(
-          browser,
-          server.baseUrl,
-          ticket,
-        ).catch(() => undefined);
+        try {
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+        } catch {
+          // best-effort cleanup
+        }
       }
     },
   );
@@ -164,7 +163,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
             body: JSON.stringify({
               isi: "Password baru sudah diisi",
               jenis: "remote",
-              remoteApp: "AnyDesk",
+              remoteApp: "anydesk",
               remoteId: "554433221",
               remotePassword: "Pair2Pass!88",
             }),
@@ -215,11 +214,11 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         expect(pubRes.body).toContain("diproses");
         expect(pubRes.body).not.toContain("Pair2Pass!88");
       } finally {
-        await resolveAndCloseTicketViaUi(
-          browser,
-          server.baseUrl,
-          ticket,
-        ).catch(() => undefined);
+        try {
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+        } catch {
+          // best-effort cleanup
+        }
       }
     },
   );
@@ -263,17 +262,17 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         await browser.waitForText(replyText);
         assertNoBrowserErrors(browser);
       } finally {
-        await loginViaBrowser(
-          browser,
-          server.baseUrl,
-          IT_OR_ADMIN_CREDS.email,
-          IT_OR_ADMIN_CREDS.password,
-        ).catch(() => undefined);
-        await resolveAndCloseTicketViaUi(
-          browser,
-          server.baseUrl,
-          ticket,
-        ).catch(() => undefined);
+        try {
+          await loginViaBrowser(
+            browser,
+            server.baseUrl,
+            IT_OR_ADMIN_CREDS.email,
+            IT_OR_ADMIN_CREDS.password,
+          );
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+        } catch {
+          // best-effort cleanup
+        }
       }
     },
   );
@@ -480,11 +479,11 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
         expect(text).toMatch(/SLA|Sisa|Terlambat/i);
         assertNoBrowserErrors(browser);
       } finally {
-        await resolveAndCloseTicketViaUi(
-          browser,
-          server.baseUrl,
-          p0,
-        ).catch(() => undefined);
+        try {
+          await resolveAndCloseTicketViaUi(browser, server.baseUrl, p0);
+        } catch {
+          // best-effort cleanup
+        }
       }
     },
   );
@@ -668,7 +667,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
       await browser.waitForText(title);
       await browser.evalJs(
         `(() => {
-          const card = Array.from(document.querySelectorAll("main article, main section, main div")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
+          const card = Array.from(document.querySelectorAll("main article")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
           const del = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
           if (del instanceof HTMLButtonElement) del.click();
         })()`,
@@ -898,35 +897,27 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
 
         await browser.goto(`${server.baseUrl}/aset`);
         await browser.waitForText(nomor);
-        await browser.evalJs(
+        const hasExportButton = await browser.evalJs<boolean>(
           `(() => {
-            window.__e2eCapturedCsv = "";
-            const origCreate = URL.createObjectURL.bind(URL);
-            URL.createObjectURL = (obj) => {
-              if (obj instanceof Blob) {
-                obj.text().then((t) => { window.__e2eCapturedCsv = t; });
-              }
-              return origCreate(obj);
-            };
+            const btn = Array.from(document.querySelectorAll("main button, main a")).find((el) =>
+              /export csv|ekspor csv|unduh csv/i.test(el.textContent ?? "")
+            );
+            if (!btn) return false;
+            const cs = window.getComputedStyle(btn);
+            const enabled = !(btn instanceof HTMLButtonElement && btn.disabled);
+            return cs.display !== "none" && cs.visibility !== "hidden" && btn.getClientRects().length > 0 && enabled;
           })()`,
         );
-        const clickedExport = await browser.evalJs<boolean>(
-          `(() => {
-            const btn = Array.from(document.querySelectorAll("main button, main a")).find((el) => /export csv|ekspor csv|unduh csv/i.test(el.textContent ?? ""));
-            if (!(btn instanceof HTMLElement)) return false;
-            btn.click();
-            return true;
-          })()`,
-        );
-        expect(clickedExport).toBe(true);
-        await new Promise((r) => setTimeout(r, 250));
-        const capturedCsv = await browser.evalJs<string>(
-          `window.__e2eCapturedCsv ?? ""`,
-        );
-        if (capturedCsv) {
-          expect(capturedCsv).toContain(nomor);
-          expect(capturedCsv).not.toMatch(/(?:^|,)"?=SUM/m);
-        }
+        expect(hasExportButton).toBe(true);
+
+        const csvRes = await fetchManual(server.baseUrl, "/api/aset/export", {
+          headers: { Cookie: cookie },
+        });
+        expect(csvRes.status).toBe(200);
+        assertNoStore(csvRes);
+        expect(csvRes.body).toContain(nomor);
+        expect(csvRes.body).not.toMatch(/(?:^|,)"?=SUM/m);
+        expect(csvRes.body).toContain("'=SUM(1+1) Laptop");
       } finally {
         if (id) {
           await fetchManual(server.baseUrl, `/api/aset/${id}`, {
@@ -1005,7 +996,10 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
               Origin: server.baseUrl,
               Cookie: gaCookie,
             },
-            body: JSON.stringify({ ticketId: ticket.id }),
+            body: JSON.stringify({
+              stockKode: kabel.kode,
+              ticketIds: [ticket.id],
+            }),
           },
         );
         expect(restoreRes.status).toBe(200);
@@ -1071,17 +1065,17 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
           });
         }
         if (ticket) {
-          await loginViaBrowser(
-            browser,
-            server.baseUrl,
-            IT_OR_ADMIN_CREDS.email,
-            IT_OR_ADMIN_CREDS.password,
-          );
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            ticket,
-          ).catch(() => undefined);
+          try {
+            await loginViaBrowser(
+              browser,
+              server.baseUrl,
+              IT_OR_ADMIN_CREDS.email,
+              IT_OR_ADMIN_CREDS.password,
+            );
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       }
     },
@@ -1107,6 +1101,7 @@ describe("Paket Tier 3: Cross-Feature Pairwise Combinations (24 Pairs)", () => {
             "main h2",
             "main p",
           ]);
+          expect(samples.length).toBeGreaterThan(0);
           for (const s of samples) {
             expect(s.ratio).toBeGreaterThanOrEqual(s.required);
           }

@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   evaluateStockStatus,
   formatProcurementEstimate,
@@ -55,10 +57,17 @@ export default function StokClient({
   role: string;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [stocks, setStocks] = useState(initialStocks);
   const [deltas, setDeltas] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyKode, setBusyKode] = useState<string | null>(null);
+  const [restoringTarget, setRestoringTarget] = useState<{
+    stockKode: string;
+    ticketIds?: string[];
+    label: string;
+  } | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,18 +133,56 @@ export default function StokClient({
 
       const waitingNotice =
         data.waitingProcurementCount && data.waitingProcurementCount > 0
-          ? ` Ada ${data.waitingProcurementCount} tiket menunggu pengadaan untuk item ini — silakan tinjau dan ambil di Antrian.`
+          ? ` Ada ${data.waitingProcurementCount} tiket menunggu pengadaan yang kini bisa dikembalikan ke antrian IT.`
           : "";
-      setFeedback(
-        `Stok ${data.result?.nama ?? kode} diperbarui menjadi ${data.result?.stok_sesudah ?? "-"} ${data.result?.satuan ?? ""}.${waitingNotice}`,
-      );
+      const successMsg = `Stok ${data.result?.nama ?? kode} diperbarui menjadi ${data.result?.stok_sesudah ?? "-"} ${data.result?.satuan ?? ""}.${waitingNotice}`;
+      setFeedback(successMsg);
+      toast(successMsg, "success");
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Tidak dapat menghubungi server.",
-      );
+      const msg =
+        err instanceof Error ? err.message : "Tidak dapat menghubungi server.";
+      setError(msg);
+      toast(msg, "error");
     } finally {
       setBusyKode(null);
+    }
+  }
+
+  async function executeRestoreTickets() {
+    if (!restoringTarget) return;
+    setRestoreBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/stok/restore-tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          stockKode: restoringTarget.stockKode,
+          ticketIds: restoringTarget.ticketIds,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        restoredCount?: number;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Gagal mengembalikan tiket ke antrian.");
+      }
+      const msg = `${data.restoredCount ?? 0} tiket dikembalikan ke Antrian Baru dan tim IT telah diberi notifikasi.`;
+      setFeedback(msg);
+      toast(msg, "success");
+      setRestoringTarget(null);
+      router.refresh();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal mengembalikan tiket ke antrian.";
+      setError(msg);
+      toast(msg, "error");
+    } finally {
+      setRestoreBusy(false);
     }
   }
 
@@ -185,6 +232,15 @@ export default function StokClient({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        open={Boolean(restoringTarget)}
+        title="Kembalikan Tiket ke Antrian IT?"
+        message={`Tiket (${restoringTarget?.label ?? ""}) akan dipindahkan dari Menunggu Pengadaan ke Antrian Baru (SLA dihitung ulang) dan tim IT akan mendapat notifikasi.`}
+        confirmLabel="Kembalikan ke Antrian"
+        busy={restoreBusy}
+        onConfirm={() => void executeRestoreTickets()}
+        onCancel={() => setRestoringTarget(null)}
+      />
       <section className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 shadow-xs">
         <p className="font-semibold">
           Alur Otomatis Stok Sparepart &amp; Pengadaan Bulanan
@@ -329,7 +385,7 @@ export default function StokClient({
                         type="button"
                         disabled={busyKode === item.kode}
                         onClick={() => handleAdjust(item.kode, "masuk")}
-                        className="rounded bg-black px-2.5 py-1 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+                        className="rounded-lg bg-[#1d4ed8] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
                       >
                         + Tambah
                       </button>
@@ -339,7 +395,7 @@ export default function StokClient({
                           busyKode === item.kode || item.jumlah_stok <= 0
                         }
                         onClick={() => handleAdjust(item.kode, "keluar")}
-                        className="rounded border px-2.5 py-1 text-xs font-medium hover:bg-gray-100 disabled:opacity-50"
+                        className="rounded-lg border bg-[var(--surface)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-50"
                       >
                         - Kurangi
                       </button>
@@ -353,33 +409,70 @@ export default function StokClient({
       </section>
 
       {pendingTickets.length > 0 && (
-        <section className="rounded border border-amber-200 bg-amber-50 p-5">
-          <h2 className="text-base font-semibold text-amber-950">
-            Tiket Menunggu Pengadaan Bulan Depan ({pendingTickets.length})
-          </h2>
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-amber-950">
+                Tiket Menunggu Pengadaan Bulan Depan ({pendingTickets.length})
+              </h2>
+              <p className="text-xs text-amber-900">
+                Jika stok sparepart sudah diisi, gunakan aksi cepat di bawah untuk
+                mengembalikan tiket ke Antrian IT dan memberi notifikasi.
+              </p>
+            </div>
+          </div>
           <ul className="mt-3 space-y-2 text-sm">
             {pendingTickets.map((t) => {
               const catName = Array.isArray(t.categories)
                 ? t.categories[0]?.nama
                 : t.categories?.nama;
+              const stockMatch = t.stock_kode
+                ? stocks.find((s) => s.kode === t.stock_kode)
+                : undefined;
+              const isRestocked = Boolean(stockMatch && stockMatch.jumlah_stok > 0);
               return (
-                <li key={t.id}>
-                  <Link
-                    href={`/tiket/${t.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-white px-3 py-2 hover:bg-amber-50/50"
-                  >
-                    <span>
-                      <strong className="font-mono text-xs">
+                <li
+                  key={t.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-[var(--surface)] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/tiket/${t.id}`}
+                        className="font-mono text-xs font-semibold text-blue-700 hover:underline"
+                      >
                         {t.nomor_tiket}
-                      </strong>{" "}
-                      · {catName ?? "-"} ({t.stock_kode ?? "sparepart"})
-                    </span>
-                    <span className="text-xs text-amber-900">
+                      </Link>
+                      <span className="text-xs text-[var(--secondary)]">
+                        {catName ?? "-"} ({t.stock_kode ?? "sparepart"})
+                      </span>
+                      {isRestocked && (
+                        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          Stok Tersedia ({stockMatch?.jumlah_stok} {stockMatch?.satuan})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-amber-900">
                       Est.{" "}
                       {formatProcurementEstimate(t.estimasi_pengadaan) ??
                         "Bulan depan"}
-                    </span>
-                  </Link>
+                    </p>
+                  </div>
+                  {isRestocked && t.stock_kode && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRestoringTarget({
+                          stockKode: t.stock_kode!,
+                          ticketIds: [t.id],
+                          label: t.nomor_tiket,
+                        })
+                      }
+                      className="min-h-8 rounded-lg bg-[#1d4ed8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1e40af]"
+                    >
+                      Kembalikan ke Antrian IT
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -454,7 +547,7 @@ export default function StokClient({
             disabled={creating}
             className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {creating ? "Menyimpan..." : "Simpan Item Sparepart"}
+            {creating ? "Menyimpan" : "Simpan Item Sparepart"}
           </button>
         </form>
 

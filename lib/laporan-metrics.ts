@@ -93,7 +93,7 @@ export function formatPeriodRange(params: {
         month: "long",
         year: "numeric",
         timeZone: "Asia/Jakarta",
-      }).format(now),
+      }).format(new Date(Date.UTC(year, month, 15))),
     };
   }
 
@@ -183,26 +183,34 @@ export function computeWorkloadMetrics(
     const isDone = t.status === "selesai" || t.status === "ditutup";
     if (isActive) totalActive++;
     if (isDone) totalDone++;
-    if (t.poin_kesulitan !== null) totalPoints += t.poin_kesulitan;
-    if (t.rating !== null) {
-      ratingSum += t.rating;
+    const hasPoints =
+      typeof t.poin_kesulitan === "number" && Number.isFinite(t.poin_kesulitan);
+    const hasRating =
+      typeof t.rating === "number" && Number.isFinite(t.rating);
+    if (hasPoints) totalPoints += t.poin_kesulitan!;
+    if (hasRating) {
+      ratingSum += t.rating!;
       ratingCount++;
     }
 
     const createdMs = new Date(t.dibuat_pada).getTime();
-    const respMins =
+    const rawRespMins =
       t.diproses_pada && Number.isFinite(createdMs)
         ? Math.max(0, (new Date(t.diproses_pada).getTime() - createdMs) / 60000)
         : null;
+    const respMins =
+      rawRespMins !== null && Number.isFinite(rawRespMins) ? rawRespMins : null;
     if (respMins !== null) {
       responseSum += respMins;
       responseCount++;
     }
 
-    const resMins =
+    const rawResMins =
       t.selesai_pada && Number.isFinite(createdMs)
         ? Math.max(0, (new Date(t.selesai_pada).getTime() - createdMs) / 60000)
         : null;
+    const resMins =
+      rawResMins !== null && Number.isFinite(rawResMins) ? rawResMins : null;
     if (resMins !== null) {
       resolutionSum += resMins;
       resolutionCount++;
@@ -210,12 +218,14 @@ export function computeWorkloadMetrics(
 
     let ticketSlaMet: boolean | null = null;
     if (isDone && t.selesai_pada && t.sla_resolusi_batas) {
-      slaEligible++;
-      const met =
-        new Date(t.selesai_pada).getTime() <=
-        new Date(t.sla_resolusi_batas).getTime();
-      if (met) slaMet++;
-      ticketSlaMet = met;
+      const doneMs = new Date(t.selesai_pada).getTime();
+      const slaMs = new Date(t.sla_resolusi_batas).getTime();
+      if (Number.isFinite(doneMs) && Number.isFinite(slaMs)) {
+        slaEligible++;
+        const met = doneMs <= slaMs;
+        if (met) slaMet++;
+        ticketSlaMet = met;
+      }
     }
 
     if (t.it_id) {
@@ -239,8 +249,8 @@ export function computeWorkloadMetrics(
       }
       if (isActive) acc.active++;
       if (isDone) acc.done++;
-      if (t.poin_kesulitan !== null) {
-        acc.points += t.poin_kesulitan;
+      if (hasPoints) {
+        acc.points += t.poin_kesulitan!;
         acc.pointCount++;
       }
       if (respMins !== null) {
@@ -255,8 +265,8 @@ export function computeWorkloadMetrics(
         acc.slaEligible++;
         if (ticketSlaMet) acc.slaMet++;
       }
-      if (t.rating !== null) {
-        acc.ratingSum += t.rating;
+      if (hasRating) {
+        acc.ratingSum += t.rating!;
         acc.ratingCount++;
       }
     }
@@ -304,5 +314,97 @@ export function computeWorkloadMetrics(
       totalPoinKesulitan: totalPoints,
     },
     workloadByIt,
+  };
+}
+
+export type SlaPriorityBreakdownRow = {
+  prioritas: "P0" | "P1" | "P2" | "P3";
+  total: number;
+  eligible: number;
+  patuh: number;
+  persen: number | null;
+};
+
+export function computeSlaByPriority(
+  tickets: ReportTicketRow[],
+): SlaPriorityBreakdownRow[] {
+  const levels: Array<"P0" | "P1" | "P2" | "P3"> = ["P0", "P1", "P2", "P3"];
+  const map = new Map<
+    "P0" | "P1" | "P2" | "P3",
+    { total: number; eligible: number; patuh: number }
+  >(levels.map((l) => [l, { total: 0, eligible: 0, patuh: 0 }]));
+
+  for (const t of tickets) {
+    if (!["P0", "P1", "P2", "P3"].includes(t.prioritas)) continue;
+    const key = t.prioritas as "P0" | "P1" | "P2" | "P3";
+    const entry = map.get(key)!;
+    entry.total += 1;
+    const isDone = t.status === "selesai" || t.status === "ditutup";
+    if (isDone && t.selesai_pada && t.sla_resolusi_batas) {
+      const doneMs = new Date(t.selesai_pada).getTime();
+      const slaMs = new Date(t.sla_resolusi_batas).getTime();
+      if (Number.isFinite(doneMs) && Number.isFinite(slaMs)) {
+        entry.eligible += 1;
+        if (doneMs <= slaMs) {
+          entry.patuh += 1;
+        }
+      }
+    }
+  }
+
+  return levels.map((prioritas) => {
+    const entry = map.get(prioritas)!;
+    return {
+      prioritas,
+      total: entry.total,
+      eligible: entry.eligible,
+      patuh: entry.patuh,
+      persen:
+        entry.eligible > 0
+          ? Math.round((entry.patuh / entry.eligible) * 100)
+          : null,
+    };
+  });
+}
+
+export function getPreviousPeriodRange(params: {
+  periode: ReportPeriod;
+  tahun: number;
+  kuartal?: number;
+  now?: Date;
+}): { start: Date; end: Date; label: string } {
+  const now = params.now ?? new Date();
+  if (params.periode === "mingguan") {
+    const current = formatPeriodRange(params);
+    const prevEnd = new Date(current.start.getTime());
+    const prevStart = new Date(prevEnd.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return { start: prevStart, end: prevEnd, label: "7 Hari Sebelumnya" };
+  }
+  if (params.periode === "bulanan") {
+    const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+    const year = normalizeReportYear(params.tahun, wib.getUTCFullYear());
+    const month = wib.getUTCMonth();
+    const start = new Date(Date.UTC(year, month - 1, 1, -7, 0, 0));
+    const end = new Date(Date.UTC(year, month, 1, -7, 0, 0));
+    return {
+      start,
+      end,
+      label: new Intl.DateTimeFormat("id-ID", {
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(start.getTime() + 12 * 60 * 60 * 1000)),
+    };
+  }
+  const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const year = normalizeReportYear(params.tahun, wib.getUTCFullYear());
+  const q = normalizeReportQuarter(params.kuartal);
+  const prevQ = q === 1 ? 4 : q - 1;
+  const prevYear = q === 1 ? year - 1 : year;
+  const startMonth = (prevQ - 1) * 3;
+  return {
+    start: new Date(Date.UTC(prevYear, startMonth, 1, -7, 0, 0)),
+    end: new Date(Date.UTC(prevYear, startMonth + 3, 1, -7, 0, 0)),
+    label: `Q${prevQ} ${prevYear}`,
   };
 }

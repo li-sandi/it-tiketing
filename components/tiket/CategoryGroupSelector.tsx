@@ -107,7 +107,7 @@ export default function CategoryGroupSelector({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari kategori..."
+            placeholder="Cari kategori"
             aria-label="Cari kategori"
             className="rounded-lg border px-2.5 py-1 text-xs"
           />

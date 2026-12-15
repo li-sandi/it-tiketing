@@ -15,14 +15,15 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 - **Antrian, SLA, Aging & Auto-Close (`/antrian`, `/tiket/[id]`):**
   - Perhitungan kenaikan prioritas P0 tervalidasi penuh di server & database (`>50%` user site untuk Internet lambat, `>5` user untuk VPN, `>10` task untuk aktivasi VPN).
   - SLA Respon & Resolusi otomatis, jeda timer otomatis saat status `menunggu_user` / `menunggu_pengadaan` / `dijadwalkan_kunjungan`, serta SLA P3 berbasis hari kerja WIB (melewati akhir pekan & hari libur).
-  - Queue aging otomatis untuk tiket `baru` yang melewati SLA respon, dan auto-close sesuai target SLA resolusi per level prioritas.
+  - Queue aging otomatis untuk tiket `baru` yang melewati SLA respon, auto-close sesuai target SLA resolusi per level prioritas, serta antrian `/antrian` Realtime (`Sisa SLA`, 1-klik *Ambil*, peringatan P0).
+  - Komentar dua arah (`Balasan Publik` vs `Catatan Internal IT`), dialog alasan status `menunggu_user` dengan pemulihan otomatis ke `diproses` saat pelapor membalas atau memperbarui password remote, serta pemilih Canned Response / Wiki SOP.
   - Kontrol status ketersediaan IT manual (`free` / `off`) dan merge tiket serupa.
-- **Dashboard, Laporan Beban Kerja & Wiki (`/dashboard`, `/laporan`, `/wiki`):**
-  - Workload View per staf IT (urut abjad, tanpa peringkat), filter mingguan/bulanan/kuartalan, export CSV aman dari formula injection, dan laporan mingguan otomatis Telegram.
-  - Basis pengetahuan Wiki/SOP yang bisa dipromosikan langsung dari catatan solusi tiket.
-- **Inventaris Aset & Persetujuan GA (`/aset`, `/admin`):**
-  - Manajemen aset perangkat & ID remote statis, serta alur approval GA/Admin untuk permintaan seperti Upgrade RAM.
-  - Panel Admin lengkap (`/admin/kategori`, `/admin/sites`, `/admin/users`, `/admin/pengaturan`, `/admin/jadwal`).
+- **Dashboard, Laporan Beban Kerja, Wiki & Panduan Publik (`/dashboard`, `/laporan`, `/wiki`, `/panduan`):**
+  - Workload View per staf IT (urut abjad, tanpa peringkat), filter mingguan/bulanan/kuartalan, grafik SVG/CSS kepatuhan SLA & perbandingan periode sebelumnya, mode Cetak/PDF, export CSV aman dari formula injection, dan laporan mingguan otomatis Telegram.
+  - Basis pengetahuan `/wiki` (tambah/edit artikel inline, toggle *Publik / Internal IT*, promosi solusi tiket) dan portal panduan mandiri publik `/panduan` tanpa login.
+- **Inventaris Aset, Stok, Profil & Command Palette (`/aset`, `/stok`, `/profil`, `/admin`):**
+  - Manajemen aset perangkat, ID remote statis, drawer *Riwayat Servis* per aset, modal Edit Aset lengkap, serta import & export CSV aset; manajemen stok `/stok` beserta tombol pemulihan tiket `menunggu_pengadaan` pasca-restock.
+  - Command Palette global (`Ctrl+K`/`⌘K`), lonceng notifikasi In-App Realtime, halaman `/profil` terpisah untuk ganti password, tautan Telegram, dan Web Push Service Worker (`/sw.js`, VAPID), serta Panel Admin lengkap (`/admin/*`).
 - **Dukungan On-Premise:**
   - `Dockerfile`, `docker-compose.onprem.yml`, skrip migrasi, serta skrip backup/restore database.
 
@@ -30,11 +31,13 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 
 | Route | Siapa yang Dapat Membuka | Kegunaan |
 |---|---|---|
-| `/` | Semua orang | Halaman awal layanan dan tautan untuk melapor |
-| `/lapor` | Semua orang | Membuat tiket publik tanpa login |
-| `/status/[token]` | Pemegang token tiket | Melihat status, jadwal kunjungan, riwayat tiket publik, & memberi rating |
+| `/` | Semua orang | Halaman awal layanan, pencarian cek status tiket (beserta riwayat lokal perangkat), & tautan melapor |
+| `/lapor` | Semua orang | Membuat tiket publik tanpa login (`ImageDropzone` paste/drag-drop) |
+| `/panduan` | Semua orang | Portal panduan mandiri & SOP publik terpublikasi (`!is_internal`) |
+| `/status/[token]` | Pemegang token tiket | Melihat status, riwayat & komentar dua arah, memperbarui password remote, jadwal kunjungan, & memberi rating |
 | `/login` | Semua orang | Login akun User, IT, GA, atau Admin |
-| `/dashboard` | User, IT, GA, Admin | Ringkasan operasional per peran, status IT, notifikasi browser, & tautan Telegram |
+| `/dashboard` | User, IT, GA, Admin | Ringkasan operasional per peran & status IT manual |
+| `/profil` | Semua akun login | Kelola profil akun, ganti password, integrasi Telegram, & langganan Web Push browser (`/sw.js`) |
 | `/tiket` | Semua akun login | Ringkasan tiket aktif dan riwayat tiket selesai milik sendiri |
 | `/tiket/baru` | Semua akun login | Membuat tiket atas nama akun |
 | `/tiket/[id]` | Pembuat, IT, Admin, GA (approval) | Detail, SLA timer, aksi tiket, kredensial remote teraudit, approval, & merge |
@@ -65,7 +68,7 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
    cp .env.example .env.local
    ```
 
-3. Terapkan migrasi SQL di `supabase/migrations/` secara berurutan (`0001` sampai `0031`), lihat [supabase/README.md](./supabase/README.md). *(Untuk project Supabase `it-ticketing` / `nfpepubznnrmbrutnywl`, migrasi `0020`–`0031` sudah diterapkan langsung ke database live.)*
+3. Terapkan migrasi SQL di `supabase/migrations/` secara berurutan (`0001` sampai `0033`), lihat [supabase/README.md](./supabase/README.md). *(Untuk project Supabase `it-ticketing` / `nfpepubznnrmbrutnywl`, migrasi `0020`–`0033` sudah diterapkan langsung ke database live.)*
 4. Jalankan server pengembangan:
 
    ```bash
@@ -76,8 +79,8 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 
 ```bash
 npm run dev      # server development
-npm run test     # unit test (Vitest)
-npx vitest run --config vitest.e2e.config.ts # E2E test suite (Tiers 1–4)
+npm run test     # unit test (Vitest: 24 files, 115 tests)
+npx vitest run --config vitest.e2e.config.ts # E2E test suite (Tiers 1–5)
 npm run lint     # ESLint
 npx tsc --noEmit # TypeScript check
 npm run build    # production build
@@ -85,10 +88,11 @@ npm run build    # production build
 
 ## Riwayat Perubahan (Changelog)
 
-Rincian lengkap setiap perubahan (migrasi database `0020`–`0031`, endpoint API, perbaikan bug, komponen UI, pengujian, CI, dan paket on-premise) didokumentasikan di [CHANGELOG.md](./CHANGELOG.md).
+Rincian lengkap setiap perubahan (migrasi database `0020`–`0033`, endpoint API, perbaikan bug, komponen UI, pengujian, CI, dan paket on-premise) didokumentasikan di [CHANGELOG.md](./CHANGELOG.md).
 
-Ringkasan rilis terbaru (**2026-11-26 — Optimasi Performa Navigasi, Cache Components, E2E & Tier-5**):
-- Optimasi performa navigasi lintas halaman Next.js 16.4.6 (`cacheComponents: true`, `partialPrefetching: true`), `proxy.ts` bypass tanpa cookie auth, DAL tercache (`lib/auth.ts`, `lib/settings.ts`, `lib/data/*`) dengan invalidasi tag, shared `app/(app)/layout.tsx` App Shell + `<Suspense>` streaming (`0` halaman `ƒ Dynamic`), reset state `<Activity>`, suite E2E Tiers 1–4 (`vitest.e2e.config.ts`) & hardening Tier-5.
+Ringkasan rilis terbaru (**2026-12-01 — Paket 1–4 & Audit UI/UX Corporate Service Desk**):
+- Komunikasi dua arah (`ticket_comments` publik vs internal IT, dialog alasan `menunggu_user` & auto-resume `diproses`), antrian `/antrian` Realtime (`Sisa SLA`, 1-klik *Ambil*, peringatan P0), Canned Solution, lonceng notifikasi In-App Realtime, portal cek status publik + riwayat lokal di `/`, panduan mandiri `/panduan`, riwayat servis + edit + export CSV aset, restock pengadaan `/stok`, grafik & Cetak/PDF `/laporan`, Command Palette (`Ctrl+K`/`⌘K`), serta `/profil` terpisah (ganti password, Telegram, Web Push VAPID `/sw.js`).
+- Optimasi performa navigasi lintas halaman Next.js 16.4.6 (`cacheComponents: true`, `partialPrefetching: true`), `proxy.ts` bypass tanpa cookie auth, DAL tercache (`lib/auth.ts`, `lib/settings.ts`, `lib/data/*`) dengan invalidasi tag, shared `app/(app)/layout.tsx` App Shell + `<Suspense>` streaming (`0` halaman `ƒ Dynamic`), reset state `<Activity>`, suite E2E Tiers 1–5 (`vitest.e2e.config.ts`) & hardening Tier-5.
 - Penutupan kebocoran ID AnyDesk/UV anonim pada `/api/tiket/remote-ids` & pembatasan akses `/api/aset/lookup`, penautan ID aset di server, audit perubahan admin (`0031_admin_audit_logs.sql`, `/admin/audit`), serta `.github/workflows/ci.yml` dan `scripts/verify-rls.sql`.
 - Peningkatan UX operasional: tabel interaktif desktop + kartu mobile di `/antrian` dan `/tiket`, pratinjau prioritas & SLA sebelum kirim, progress bar SLA, toast & dialog konfirmasi aksesibel, serta skeleton loading pada rute utama.
 - Pembaruan antarmuka bergaya Corporate Service Desk di seluruh halaman & komponen dalam dengan navigasi Sidebar + Top Bar responsif (`AppShell`), dukungan mode terang/gelap terverifikasi kontras WCAG AA, dan portal beranda SLA.

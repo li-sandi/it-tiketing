@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { checkSameOrigin } from "@/lib/csrf";
 import { notifApprovalKeputusan } from "@/lib/notifikasi";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -18,16 +19,8 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const { id: ticketId } = await params;
   if (!UUID_PATTERN.test(ticketId)) {
@@ -68,7 +61,13 @@ export async function POST(
     return jsonError("Keputusan harus disetujui atau ditolak.", 400);
   }
 
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return jsonError("Konfigurasi server tidak tersedia.", 500);
+  }
+
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
     .select("id, approval_status")
@@ -81,7 +80,7 @@ export async function POST(
     return jsonError("Tiket ini tidak sedang menunggu persetujuan.", 409);
   }
 
-  const { error: updateError } = await admin
+  const { data: updatedApproval, error: updateError } = await admin
     .from("tickets")
     .update({
       approval_status: keputusan,
@@ -90,10 +89,15 @@ export async function POST(
       approval_catatan: catatan || null,
     })
     .eq("id", ticketId)
-    .eq("approval_status", "menunggu");
+    .eq("approval_status", "menunggu")
+    .select("id")
+    .maybeSingle();
 
   if (updateError) {
     return jsonError("Gagal menyimpan keputusan approval.", 500);
+  }
+  if (!updatedApproval) {
+    return jsonError("Tiket ini sudah diputuskan sebelumnya.", 409);
   }
 
   await admin.from("ticket_events").insert({

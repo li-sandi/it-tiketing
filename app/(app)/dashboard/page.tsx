@@ -3,8 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import DashboardLoading from "@/app/(app)/dashboard/loading";
 import ItStatusToggle from "@/components/it/ItStatusToggle";
-import BrowserNotificationToggle from "@/components/notifications/BrowserNotificationToggle";
-import HubungkanTelegram from "@/components/telegram/HubungkanTelegram";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -96,7 +94,6 @@ async function DashboardContent() {
             </span>
           </div>
         )}
-        <BrowserNotificationToggle />
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -204,12 +201,26 @@ async function DashboardContent() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
-          <HubungkanTelegram
-            botUsername={process.env.TELEGRAM_BOT_USERNAME ?? ""}
-            sudahTerhubung={Boolean(profile.telegram_id)}
-          />
-        </div>
+        <section className="flex flex-col justify-between rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--foreground)]">
+              Profil, Notifikasi &amp; Keamanan Akun
+            </h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Ubah kata sandi, hubungkan bot Telegram (
+              {profile.telegram_id ? "Sudah terhubung" : "Belum terhubung"}), atau
+              aktifkan Web Push browser di halaman Profil.
+            </p>
+          </div>
+          <div className="mt-4">
+            <Link
+              href="/profil"
+              className="inline-flex min-h-9 items-center rounded-lg bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af]"
+            >
+              Kelola Profil &amp; Notifikasi
+            </Link>
+          </div>
+        </section>
 
         <section className="rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
           <h2 className="text-sm font-semibold text-[var(--foreground)]">

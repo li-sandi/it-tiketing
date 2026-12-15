@@ -1,25 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { checkSameOrigin } from "@/lib/csrf";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_ROLES = new Set(["ga", "it", "admin"]);
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE_HEADERS });
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonError("Asal permintaan tidak diizinkan.", 403);
-      }
-    } catch {
-      return jsonError("Header asal permintaan tidak valid.", 403);
-    }
-  }
+  const originError = checkSameOrigin(request);
+  if (originError) return jsonError(originError, 403);
 
   const supabase = await createClient();
   const {
@@ -43,34 +38,65 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: {
-    kode?: string;
-    delta?: number;
-    jenis?: "masuk" | "keluar" | "penyesuaian";
-    ticketId?: string | null;
-    catatan?: string | null;
-  };
+  let payload: unknown;
   try {
-    body = (await request.json()) as typeof body;
+    payload = await request.json();
   } catch {
     return jsonError("Body request tidak valid.", 400);
   }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return jsonError("Body request tidak valid.", 400);
+  }
 
-  const kode = String(body.kode ?? "").trim();
-  const delta = Math.trunc(Number(body.delta ?? 0));
-  const jenis = body.jenis ?? (delta > 0 ? "masuk" : "keluar");
-  const ticketId = body.ticketId?.trim() || null;
-  const catatan = body.catatan?.trim() || null;
+  const body = payload as Record<string, unknown>;
+  const kode = typeof body.kode === "string" ? body.kode.trim() : "";
 
-  if (!kode || !Number.isFinite(delta) || delta === 0) {
+  if (
+    !kode ||
+    typeof body.delta !== "number" ||
+    !Number.isSafeInteger(body.delta) ||
+    body.delta === 0
+  ) {
     return jsonError(
       "Kode sparepart dan jumlah perubahan stok tidak valid.",
       400,
     );
   }
+  const delta = body.delta;
+
+  const jenis =
+    body.jenis === undefined
+      ? delta > 0
+        ? "masuk"
+        : "keluar"
+      : body.jenis;
 
   if (jenis !== "masuk" && jenis !== "keluar" && jenis !== "penyesuaian") {
     return jsonError("Jenis mutasi tidak valid.", 400);
+  }
+
+  let ticketId: string | null = null;
+  if (
+    "ticketId" in body &&
+    body.ticketId !== undefined &&
+    body.ticketId !== null &&
+    body.ticketId !== ""
+  ) {
+    if (
+      typeof body.ticketId !== "string" ||
+      !UUID_PATTERN.test(body.ticketId.trim())
+    ) {
+      return jsonError("ID tiket tidak valid.", 400);
+    }
+    ticketId = body.ticketId.trim();
+  }
+
+  let catatan: string | null = null;
+  if ("catatan" in body && body.catatan !== undefined && body.catatan !== null) {
+    if (typeof body.catatan !== "string") {
+      return jsonError("Catatan stok tidak valid.", 400);
+    }
+    catatan = body.catatan.trim() || null;
   }
 
   const { data: rpcResult, error: rpcError } = await supabase.rpc(

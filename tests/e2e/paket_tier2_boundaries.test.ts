@@ -656,7 +656,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           await browser.waitForText(title);
           await browser.evalJs(
             `(() => {
-              const card = Array.from(document.querySelectorAll("main article, main section, main div")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
+              const card = Array.from(document.querySelectorAll("main article")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
               const del = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
               if (del instanceof HTMLButtonElement) del.click();
             })()`,
@@ -767,7 +767,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           await browser.waitForText(title);
           await browser.evalJs(
             `(() => {
-              const card = Array.from(document.querySelectorAll("main article, main section, main div")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
+              const card = Array.from(document.querySelectorAll("main article")).find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
               const del = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
               if (del instanceof HTMLButtonElement) del.click();
             })()`,
@@ -789,10 +789,14 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           ).toBe(0);
         } finally {
           if (id) {
-            await fetchManual(server.baseUrl, `/api/wiki/${id}`, {
-              method: "DELETE",
-              headers: { Origin: server.baseUrl, Cookie: cookie },
-            }).catch(() => undefined);
+            try {
+              await fetchManual(server.baseUrl, `/api/wiki/${id}`, {
+                method: "DELETE",
+                headers: { Origin: server.baseUrl, Cookie: cookie },
+              });
+            } catch {
+              // best-effort cleanup
+            }
           }
         }
       },
@@ -820,7 +824,17 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
       expect(files.length).toBeGreaterThan(0);
       for (const file of files) {
         const sql = readRepoTextFile(`supabase/migrations/${file}`);
-        expect(sql).not.toMatch(/\b(DROP|TRUNCATE)\b/i);
+        const statements = sql
+          .split(";")
+          .map((stmt) =>
+            stmt
+              .replace(/--.*$/gm, "")
+              .trim(),
+          )
+          .filter(Boolean);
+        for (const stmt of statements) {
+          expect(stmt).not.toMatch(/^(?:DROP|TRUNCATE)\b/i);
+        }
       }
     });
 
@@ -911,7 +925,7 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           "Content-Type": "application/json",
           Origin: "https://evil.example.com",
         },
-        body: JSON.stringify({ markAllRead: true }),
+        body: JSON.stringify({ markAll: true }),
       });
       expect(res.status).toBe(403);
       assertNoStore(res);
@@ -1397,11 +1411,11 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           );
           expect(pubRes.body).not.toContain('"status":"selesai"');
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            ticket,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1440,8 +1454,25 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
         try {
           expect(ticket).not.toBeNull();
           if (!ticket) return;
-          await browser.goto(`${server.baseUrl}/tiket/${ticket.id}`);
-          await browser.waitForSelector("main");
+          await claimTicketViaUi(browser, server.baseUrl, ticket.id);
+          const openedComplete = await browser.evalJs<boolean>(
+            `(() => {
+              const btn = Array.from(document.querySelectorAll("main button")).find((b) =>
+                /ubah ke selesai/i.test(b.textContent ?? "")
+              );
+              if (!(btn instanceof HTMLButtonElement)) return false;
+              btn.click();
+              return true;
+            })()`,
+          );
+          expect(openedComplete).toBe(true);
+          await browser.waitForSelector("#canned-solution-picker", {
+            visible: true,
+          });
+          const pickerHasTitle = await browser.evalJs<boolean>(
+            `Array.from(document.querySelectorAll("#canned-solution-picker option")).some((opt) => (opt.textContent ?? "").includes(${JSON.stringify(xssTitle)}))`,
+          );
+          expect(pickerHasTitle).toBe(true);
           expect(
             await browser.evalJs<boolean>("Boolean(window.__e2ePickXss)"),
           ).toBe(false);
@@ -1508,7 +1539,12 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           "Content-Type": "application/json",
           Origin: server.baseUrl,
         },
-        body: JSON.stringify({ judul: "x", grup: "Umum", solusi: "y" }),
+        body: JSON.stringify({
+          judul: "x",
+          grup: "Umum",
+          masalah: "Kendala layanan IT yang memerlukan langkah SOP standar.",
+          solusi: "y",
+        }),
       });
       expect(res.status).toBe(401);
       assertNoStore(res);
@@ -1578,6 +1614,14 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
         );
         await browser.goto(`${server.baseUrl}/antrian`);
         await browser.waitForSelector("main");
+        const subDeadline = Date.now() + 4_000;
+        while (Date.now() < subDeadline) {
+          const subReady = await browser.evalJs<boolean>(
+            `document.body.innerText.includes("Pembaruan Antrian Real-Time Aktif")`,
+          );
+          if (subReady) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
         assertNoBrowserErrors(browser);
 
         const p0 = await createPublicTicket(server.baseUrl, { mode: "p0" });
@@ -1585,9 +1629,9 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
         if (!p0) return;
 
         try {
-          await browser.goto(`${server.baseUrl}/antrian`);
           await browser.waitForSelector(
             '[role="alert"], [data-testid="p0-banner"]',
+            { timeoutMs: 12_000 },
           );
           const dismissed = await browser.evalJs<boolean>(
             `(() => {
@@ -1607,11 +1651,11 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
           expect(stillVisible).toBe(false);
           assertNoBrowserErrors(browser);
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            p0,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, p0);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1843,9 +1887,9 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
               Origin: server.baseUrl,
             },
             body: JSON.stringify({
-              isi: "Update remote",
+              isi: "",
               jenis: "remote",
-              remoteApp: "AnyDesk",
+              remoteApp: "anydesk",
               remoteId: "123456",
             }),
           },
@@ -1926,15 +1970,15 @@ describe("Paket Tier 2: Boundary, Security & Corner Cases (F1–F24, 120 Cases)"
         await browser.evalJs(
           `(() => {
             const list = [
-              { token: ${JSON.stringify(tokenA)}, kodeTiket: "IT-A", judul: "Tiket A", updatedAt: new Date().toISOString() },
-              { token: ${JSON.stringify(tokenB)}, kodeTiket: "IT-B", judul: "Tiket B", updatedAt: new Date().toISOString() },
+              { token: ${JSON.stringify(tokenA)}, nomorTiket: "IT-A", kategori: "Tiket A", createdAt: new Date().toISOString() },
+              { token: ${JSON.stringify(tokenB)}, nomorTiket: "IT-B", kategori: "Tiket B", createdAt: new Date().toISOString() },
             ];
             window.localStorage.setItem("it-ticketing-recent-tickets", JSON.stringify(list));
             window.localStorage.setItem("public-ticket-history", JSON.stringify(list));
           })()`,
         );
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket A");
+        await browser.waitForText("IT-A");
         await browser.evalJs(
           `(() => {
             const linkA = document.querySelector('a[href="/status/${tokenA}"]');

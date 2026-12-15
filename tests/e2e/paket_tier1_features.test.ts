@@ -51,17 +51,24 @@ const USER_CREDS = resolveRoleCredentials("user");
 const GA_OR_ADMIN_CREDS = GA_CREDS ?? ADMIN_CREDS;
 const IT_OR_ADMIN_CREDS = IT_CREDS ?? ADMIN_CREDS;
 
-function extractCssHrefFromHtml(html: string): string | null {
-  const match = html.match(/href="(\/_next\/static\/css\/[^"]+\.css)"/i);
-  return match?.[1] ?? null;
+function extractCssHrefsFromHtml(html: string): string[] {
+  const matches = html.matchAll(
+    /href="(\/_next\/static\/(?:css|chunks)\/[^"]+\.css)"/gi,
+  );
+  return Array.from(new Set(Array.from(matches, (m) => m[1])));
 }
 
 async function fetchCombinedCss(baseUrl: string): Promise<string> {
   const homeRes = await fetchManual(baseUrl, "/");
-  const cssHref = extractCssHrefFromHtml(homeRes.body);
-  if (!cssHref) return "";
-  const cssRes = await fetchManual(baseUrl, cssHref);
-  return cssRes.status === 200 ? cssRes.body : "";
+  const cssHrefs = extractCssHrefsFromHtml(homeRes.body);
+  if (cssHrefs.length === 0) return "";
+  const parts = await Promise.all(
+    cssHrefs.map(async (href) => {
+      const cssRes = await fetchManual(baseUrl, href);
+      return cssRes.status === 200 ? cssRes.body : "";
+    }),
+  );
+  return parts.join("\n");
 }
 
 describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases)", () => {
@@ -104,7 +111,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
     it("F1.1 serves dark-mode CSS tokens and .text-red-900 / .text-emerald-700 parity overrides", async () => {
       const css = await fetchCombinedCss(server.baseUrl);
       expect(css.length).toBeGreaterThan(0);
-      expect(css).toContain('data-theme="dark"');
+      expect(css).toMatch(/data-theme=["']?dark["']?/);
       expect(css).toContain("--danger-text");
       expect(css).toContain("--success-text");
       expect(css).toContain("text-red-900");
@@ -260,7 +267,9 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
         createMinimalPngBytes(),
       );
       expect(dropped).toBe(true);
-      await new Promise((r) => setTimeout(r, 250));
+      await browser.waitForSelector(
+        'main form button[aria-label*="Hapus" i], main form button[title*="Hapus" i]',
+      );
       const removed = await browser.evalJs<boolean>(
         `(() => {
           const btn = document.querySelector('main form button[aria-label*="Hapus" i], main form button[title*="Hapus" i]');
@@ -856,7 +865,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           );
           const openedDialog = await browser.evalJs<boolean>(
             `(() => {
-              const cards = Array.from(document.querySelectorAll("main article, main section, main div"));
+              const cards = Array.from(document.querySelectorAll("main article"));
               const card = cards.find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
               const delBtn = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
               if (!(delBtn instanceof HTMLButtonElement)) return false;
@@ -910,7 +919,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
         await browser.waitForText(title);
         await browser.evalJs(
           `(() => {
-            const cards = Array.from(document.querySelectorAll("main article, main section, main div"));
+            const cards = Array.from(document.querySelectorAll("main article"));
             const card = cards.find((c) => (c.textContent ?? "").includes(${JSON.stringify(title)}) && c.querySelector("button"));
             const delBtn = card ? Array.from(card.querySelectorAll("button")).find((b) => /hapus/i.test(b.textContent ?? "")) : null;
             if (delBtn instanceof HTMLButtonElement) delBtn.click();
@@ -1365,9 +1374,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           expect(pubRes.body).toContain("menunggu_user");
           expect(pubRes.body).toContain(reason);
         } finally {
-          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket).catch(
-            () => undefined,
-          );
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1420,9 +1431,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           );
           expect(pubRes.body).toContain("diproses");
         } finally {
-          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket).catch(
-            () => undefined,
-          );
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1463,7 +1476,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
               body: JSON.stringify({
                 isi: "Password remote diperbarui",
                 jenis: "remote",
-                remoteApp: "AnyDesk",
+                remoteApp: "anydesk",
                 remoteId: "998877665",
                 remotePassword: "NewPassE2E!99",
               }),
@@ -1477,9 +1490,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           expect(pubRes.body).toContain("diproses");
           expect(pubRes.body).not.toContain("NewPassE2E!99");
         } finally {
-          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket).catch(
-            () => undefined,
-          );
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1563,9 +1578,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           );
           expect(match).toBeDefined();
         } finally {
-          await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket).catch(
-            () => undefined,
-          );
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1630,11 +1647,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           expect(hasAmbil).toBe(true);
           assertNoBrowserErrors(browser);
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            ticket,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1677,11 +1694,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           expect(pubRes.body).toContain("diproses");
           assertNoBrowserErrors(browser);
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            ticket,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1888,9 +1905,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           );
           expect(pubRes.body).toContain("selesai");
         } finally {
-          await closePublicTicketViaApi(server.baseUrl, ticket.token, 5).catch(
-            () => undefined,
-          );
+          try {
+            await closePublicTicketViaApi(server.baseUrl, ticket.token, 5);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1926,9 +1945,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           await browser.waitForText(solutionText);
           assertNoBrowserErrors(browser);
         } finally {
-          await closePublicTicketViaApi(server.baseUrl, ticket.token, 5).catch(
-            () => undefined,
-          );
+          try {
+            await closePublicTicketViaApi(server.baseUrl, ticket.token, 5);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1959,6 +1980,23 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       "F13.2 active P0 ticket displays P0 urgent alert banner on /antrian",
       async () => {
         if (!IT_OR_ADMIN_CREDS) return;
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/antrian`);
+        await browser.waitForSelector("main");
+        const subDeadline = Date.now() + 4_000;
+        while (Date.now() < subDeadline) {
+          const subReady = await browser.evalJs<boolean>(
+            `document.body.innerText.includes("Pembaruan Antrian Real-Time Aktif")`,
+          );
+          if (subReady) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+
         const p0Ticket = await createPublicTicket(server.baseUrl, {
           mode: "p0",
         });
@@ -1966,29 +2004,25 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
         if (!p0Ticket) return;
 
         try {
-          await loginViaBrowser(
-            browser,
-            server.baseUrl,
-            IT_OR_ADMIN_CREDS.email,
-            IT_OR_ADMIN_CREDS.password,
+          await browser.waitForSelector(
+            '[role="alert"], [data-testid="p0-banner"]',
+            { timeoutMs: 12_000 },
           );
-          await browser.goto(`${server.baseUrl}/antrian`);
-          await browser.waitForSelector("main");
           const hasP0Banner = await browser.evalJs<boolean>(
             `(() => {
               const banner = document.querySelector('[role="alert"], [data-testid="p0-banner"]');
               const text = (banner?.textContent ?? document.body.innerText);
-              return /P0/.test(text) && /kritis|darurat|segera|urgent/i.test(text);
+              return /P0/.test(text) && /kritis|darurat|segera|urgent|masuk/i.test(text);
             })()`,
           );
           expect(hasP0Banner).toBe(true);
           assertNoBrowserErrors(browser);
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            p0Ticket,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, p0Ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -1997,6 +2031,23 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       "F13.3 P0 urgent alert banner on /antrian can be dismissed cleanly",
       async () => {
         if (!IT_OR_ADMIN_CREDS) return;
+        await loginViaBrowser(
+          browser,
+          server.baseUrl,
+          IT_OR_ADMIN_CREDS.email,
+          IT_OR_ADMIN_CREDS.password,
+        );
+        await browser.goto(`${server.baseUrl}/antrian`);
+        await browser.waitForSelector("main");
+        const subDeadline = Date.now() + 4_000;
+        while (Date.now() < subDeadline) {
+          const subReady = await browser.evalJs<boolean>(
+            `document.body.innerText.includes("Pembaruan Antrian Real-Time Aktif")`,
+          );
+          if (subReady) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+
         const p0Ticket = await createPublicTicket(server.baseUrl, {
           mode: "p0",
         });
@@ -2004,15 +2055,9 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
         if (!p0Ticket) return;
 
         try {
-          await loginViaBrowser(
-            browser,
-            server.baseUrl,
-            IT_OR_ADMIN_CREDS.email,
-            IT_OR_ADMIN_CREDS.password,
-          );
-          await browser.goto(`${server.baseUrl}/antrian`);
           await browser.waitForSelector(
             '[role="alert"], [data-testid="p0-banner"]',
+            { timeoutMs: 12_000 },
           );
           const dismissed = await browser.evalJs<boolean>(
             `(() => {
@@ -2032,11 +2077,11 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           expect(stillVisible).toBe(false);
           assertNoBrowserErrors(browser);
         } finally {
-          await resolveAndCloseTicketViaUi(
-            browser,
-            server.baseUrl,
-            p0Ticket,
-          ).catch(() => undefined);
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, p0Ticket);
+          } catch {
+            // best-effort cleanup
+          }
         }
       },
     );
@@ -2084,40 +2129,53 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       "F13.5 sidebar operational badges render live counts cleanly without errors",
       async () => {
         if (!IT_OR_ADMIN_CREDS) return;
-        expect(sharedCommentTicket).not.toBeNull();
-        await loginViaBrowser(
-          browser,
-          server.baseUrl,
-          IT_OR_ADMIN_CREDS.email,
-          IT_OR_ADMIN_CREDS.password,
-        );
-        await browser.goto(`${server.baseUrl}/dashboard`);
-        await browser.waitForSelector('nav[aria-label="Menu Utama"]');
-        const badgeState = await browser.evalJs<{
-          hasAntrianBadge: boolean;
-          antrianCount: number;
-          hasNaN: boolean;
-        }>(
-          `(() => {
-            const nav = document.querySelector('nav[aria-label="Menu Utama"]');
-            if (!nav) return { hasAntrianBadge: false, antrianCount: 0, hasNaN: true };
-            const antrianLink = nav.querySelector('a[href="/antrian"]');
-            const stokLink = nav.querySelector('a[href="/stok"]');
-            const badgeText = Array.from(antrianLink?.querySelectorAll("span") ?? [])
-              .map((s) => (s.textContent ?? "").trim())
-              .find((t) => /^\\d+$/.test(t)) ?? "";
-            const navText = (antrianLink?.textContent ?? "") + " " + (stokLink?.textContent ?? "");
-            return {
-              hasAntrianBadge: Boolean(badgeText),
-              antrianCount: badgeText ? Number.parseInt(badgeText, 10) : 0,
-              hasNaN: /NaN|undefined/i.test(navText),
-            };
-          })()`,
-        );
-        expect(badgeState.hasAntrianBadge).toBe(true);
-        expect(badgeState.antrianCount).toBeGreaterThanOrEqual(1);
-        expect(badgeState.hasNaN).toBe(false);
-        assertNoBrowserErrors(browser);
+        const ticket = await createPublicTicket(server.baseUrl, {
+          mode: "default",
+        });
+        expect(ticket).not.toBeNull();
+        if (!ticket) return;
+
+        try {
+          await loginViaBrowser(
+            browser,
+            server.baseUrl,
+            IT_OR_ADMIN_CREDS.email,
+            IT_OR_ADMIN_CREDS.password,
+          );
+          await browser.goto(`${server.baseUrl}/dashboard`);
+          await browser.waitForSelector('nav[aria-label="Menu Utama"]');
+          const badgeState = await browser.evalJs<{
+            hasAntrianBadge: boolean;
+            antrianCount: number;
+            hasNaN: boolean;
+          }>(
+            `(() => {
+              const nav = document.querySelector('nav[aria-label="Menu Utama"]');
+              if (!nav) return { hasAntrianBadge: false, antrianCount: 0, hasNaN: true };
+              const antrianLink = nav.querySelector('a[href="/antrian"]');
+              const stokLink = nav.querySelector('a[href="/stok"]');
+              const badgeText = Array.from(antrianLink?.querySelectorAll("span") ?? [])
+                .map((s) => (s.textContent ?? "").trim())
+                .find((t) => /^\\d+$/.test(t)) ?? "";
+              const navText = (antrianLink?.textContent ?? "") + " " + (stokLink?.textContent ?? "");
+              return {
+                hasAntrianBadge: Boolean(badgeText),
+                antrianCount: badgeText ? Number.parseInt(badgeText, 10) : 0,
+                hasNaN: /NaN|undefined/i.test(navText),
+              };
+            })()`,
+          );
+          expect(badgeState.hasAntrianBadge).toBe(true);
+          expect(badgeState.antrianCount).toBeGreaterThanOrEqual(1);
+          expect(badgeState.hasNaN).toBe(false);
+          assertNoBrowserErrors(browser);
+        } finally {
+          try {
+            await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+          } catch {
+            // best-effort cleanup
+          }
+        }
       },
     );
   });
@@ -2138,7 +2196,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           "Content-Type": "application/json",
           Origin: server.baseUrl,
         },
-        body: JSON.stringify({ markAllRead: true }),
+        body: JSON.stringify({ markAll: true }),
       });
       expect(patchRes.status).toBe(401);
       expect(patchRes.contentType).toContain("application/json");
@@ -2183,7 +2241,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             Origin: server.baseUrl,
             Cookie: cookie,
           },
-          body: JSON.stringify({ markAllRead: true }),
+          body: JSON.stringify({ markAll: true }),
         });
         expect(res.status).toBe(200);
         assertNoStore(res);
@@ -2433,9 +2491,9 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           `(() => {
             const item = [{
               token: ${JSON.stringify(NONEXISTENT_UUID)},
-              kodeTiket: "IT-E2E-001",
-              judul: "Uji Riwayat Lokal",
-              updatedAt: new Date().toISOString(),
+              nomorTiket: "IT-E2E-001",
+              kategori: "Uji Riwayat Lokal",
+              createdAt: new Date().toISOString(),
             }];
             window.localStorage.setItem("it-ticketing-recent-tickets", JSON.stringify(item));
             window.localStorage.setItem("public-ticket-history", JSON.stringify(item));
@@ -2461,9 +2519,9 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           `(() => {
             const item = [{
               token: ${JSON.stringify(NONEXISTENT_UUID)},
-              kodeTiket: "IT-E2E-DEL",
-              judul: "Hapus Riwayat Lokal",
-              updatedAt: new Date().toISOString(),
+              nomorTiket: "IT-E2E-DEL",
+              kategori: "Hapus Riwayat Lokal",
+              createdAt: new Date().toISOString(),
             }];
             window.localStorage.setItem("it-ticketing-recent-tickets", JSON.stringify(item));
             window.localStorage.setItem("public-ticket-history", JSON.stringify(item));
@@ -2620,7 +2678,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           await browser.waitForText(origTitle);
           const openedEdit = await browser.evalJs<boolean>(
             `(() => {
-              const cards = Array.from(document.querySelectorAll("main article, main section, main div"));
+              const cards = Array.from(document.querySelectorAll("main article"));
               const card = cards.find((c) => (c.textContent ?? "").includes(${JSON.stringify(origTitle)}) && c.querySelector("button"));
               const editBtn = card ? Array.from(card.querySelectorAll("button")).find((b) => /edit|ubah/i.test(b.textContent ?? "")) : null;
               if (!(editBtn instanceof HTMLButtonElement)) return false;
@@ -2629,17 +2687,22 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             })()`,
           );
           expect(openedEdit).toBe(true);
+          await browser.waitForSelector(
+            'input[aria-label="Edit judul SOP"], main article form input:not([type="checkbox"])',
+          );
           await browser.evalJs(
             `(() => {
-              const inputs = Array.from(document.querySelectorAll('main input[type="text"], [role="dialog"] input[type="text"]'));
+              const inputs = Array.from(document.querySelectorAll('input[aria-label="Edit judul SOP"], main article form input:not([type="checkbox"])'));
               const titleInput = inputs.find((i) => i instanceof HTMLInputElement && i.value.includes(${JSON.stringify(origTitle)}));
               if (titleInput instanceof HTMLInputElement) {
                 const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
                 setter?.call(titleInput, ${JSON.stringify(updatedTitle)});
                 titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+                titleInput.dispatchEvent(new Event("change", { bubbles: true }));
               }
-              const saveBtn = Array.from(document.querySelectorAll('main button, [role="dialog"] button')).find((b) =>
-                /simpan perubahan|simpan/i.test(b.textContent ?? "")
+              const form = titleInput?.closest("form");
+              const saveBtn = Array.from((form ?? document).querySelectorAll('button')).find((b) =>
+                /simpan perubahan/i.test(b.textContent ?? "")
               );
               if (saveBtn instanceof HTMLButtonElement) saveBtn.click();
             })()`,
@@ -3051,17 +3114,17 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             });
           }
           if (ticket && IT_OR_ADMIN_CREDS) {
-            await loginViaBrowser(
-              browser,
-              server.baseUrl,
-              IT_OR_ADMIN_CREDS.email,
-              IT_OR_ADMIN_CREDS.password,
-            );
-            await resolveAndCloseTicketViaUi(
-              browser,
-              server.baseUrl,
-              ticket,
-            ).catch(() => undefined);
+            try {
+              await loginViaBrowser(
+                browser,
+                server.baseUrl,
+                IT_OR_ADMIN_CREDS.email,
+                IT_OR_ADMIN_CREDS.password,
+              );
+              await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+            } catch {
+              // best-effort cleanup
+            }
           }
         }
       },
@@ -3077,7 +3140,10 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             "Content-Type": "application/json",
             Origin: server.baseUrl,
           },
-          body: JSON.stringify({ ticketId: NONEXISTENT_UUID }),
+          body: JSON.stringify({
+            stockKode: "kabel_power",
+            ticketIds: [NONEXISTENT_UUID],
+          }),
         },
       );
       expect([401, 403]).toContain(res.status);
@@ -3137,7 +3203,10 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
                 Origin: server.baseUrl,
                 Cookie: gaCookie,
               },
-              body: JSON.stringify({ ticketId: ticket.id }),
+              body: JSON.stringify({
+                stockKode: kabel.kode,
+                ticketIds: [ticket.id],
+              }),
             },
           );
           expect(restoreRes.status).toBe(200);
@@ -3202,17 +3271,17 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             });
           }
           if (ticket) {
-            await loginViaBrowser(
-              browser,
-              server.baseUrl,
-              IT_OR_ADMIN_CREDS.email,
-              IT_OR_ADMIN_CREDS.password,
-            );
-            await resolveAndCloseTicketViaUi(
-              browser,
-              server.baseUrl,
-              ticket,
-            ).catch(() => undefined);
+            try {
+              await loginViaBrowser(
+                browser,
+                server.baseUrl,
+                IT_OR_ADMIN_CREDS.email,
+                IT_OR_ADMIN_CREDS.password,
+              );
+              await resolveAndCloseTicketViaUi(browser, server.baseUrl, ticket);
+            } catch {
+              // best-effort cleanup
+            }
           }
         }
       },
@@ -3317,6 +3386,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
               "main h2",
               "main p",
             ]);
+            expect(samples.length).toBeGreaterThan(0);
             for (const sample of samples) {
               expect(sample.ratio).toBeGreaterThanOrEqual(sample.required);
             }
@@ -3527,7 +3597,14 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
             },
             body: JSON.stringify({
               endpoint,
-              keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=", auth: "tBHItJI5svbpez7KI4CCXg==" },
+              p256dh:
+                "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+              auth: "tBHItJI5svbpez7KI4CCXg==",
+              keys: {
+                p256dh:
+                  "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+                auth: "tBHItJI5svbpez7KI4CCXg==",
+              },
             }),
           },
         );

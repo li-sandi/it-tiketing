@@ -10,7 +10,7 @@ import {
   normalizeMaxFiles,
   normalizeMaxSizeMB,
 } from "@/lib/image-dropzone";
-import { IMAGE_FORMATS, validateImageFile } from "@/lib/image-validation";
+import { detectImageFormat, validateImageFile } from "@/lib/image-validation";
 
 type ImageDropzoneProps = {
   files: File[];
@@ -65,11 +65,7 @@ async function compressImageIfNeeded(
   }
 
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const format =
-    IMAGE_FORMATS.find(
-      (candidate) =>
-        candidate.mimeType === file.type && candidate.matches(header),
-    ) ?? null;
+  const format = detectImageFormat(header, file.type);
 
   if (!format) {
     return {
@@ -158,6 +154,7 @@ export default function ImageDropzone({
   const inputId = id ?? `image-dropzone-${generatedId}`;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dropzoneRef = useRef<HTMLDivElement | null>(null);
+  const latestFilesRef = useRef<File[]>(files);
 
   const [dragActive, setDragActive] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -169,6 +166,7 @@ export default function ImageDropzone({
   const maxBytes = safeMaxSizeMB * 1024 * 1024;
 
   useEffect(() => {
+    latestFilesRef.current = files;
     const created: PreviewItem[] = files.map((file, idx) => ({
       key: `${file.name}-${file.size}-${file.lastModified}-${idx}`,
       file,
@@ -209,16 +207,19 @@ export default function ImageDropzone({
 
         if (validated.length > 0) {
           const { nextFiles, skippedCount } = mergeDropzoneFiles(
-            files,
+            latestFilesRef.current,
             validated,
             safeMaxFiles,
           );
+          latestFilesRef.current = nextFiles;
           onChange(nextFiles);
           if (firstError) {
             setError(firstError);
-          } else if (skippedCount > 0 && safeMaxFiles > 1) {
+          } else if (skippedCount > 0) {
             setError(
-              `Maksimal ${safeMaxFiles} gambar. Sebagian file dilewati.`,
+              safeMaxFiles === 1
+                ? "Maksimal 1 gambar. Hanya file pertama yang digunakan."
+                : `Maksimal ${safeMaxFiles} gambar. Sebagian file dilewati.`,
             );
           }
         } else if (firstError) {
@@ -231,7 +232,7 @@ export default function ImageDropzone({
         }
       }
     },
-    [disabled, files, maxBytes, onChange, safeMaxFiles],
+    [disabled, maxBytes, onChange, safeMaxFiles],
   );
 
   const extractClipboardImages = useCallback((clipboardData: DataTransfer | null) => {
@@ -286,7 +287,9 @@ export default function ImageDropzone({
   function handleRemove(index: number) {
     if (disabled) return;
     setError(null);
-    onChange(files.filter((_, idx) => idx !== index));
+    const nextFiles = latestFilesRef.current.filter((_, idx) => idx !== index);
+    latestFilesRef.current = nextFiles;
+    onChange(nextFiles);
   }
 
   const defaultHelper = `Format JPEG, PNG, WebP, atau GIF (maks. ${safeMaxSizeMB} MB${
@@ -396,7 +399,7 @@ export default function ImageDropzone({
 
         <p className="text-sm font-medium text-[var(--foreground)]">
           {processing
-            ? "Memproses dan mengompresi gambar..."
+            ? "Memproses dan mengompresi gambar"
             : "Klik untuk pilih gambar, seret file ke sini, atau tekan Ctrl+V"}
         </p>
         <p className="mt-1 text-xs text-[var(--muted)]">

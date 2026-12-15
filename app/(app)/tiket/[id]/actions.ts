@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAuthUser, type StrictAuthResult } from "@/lib/auth";
+import { dispatchUserNotification } from "@/lib/in-app-notifications";
 import {
   getNextTicketStatuses,
   type TicketStatus,
 } from "@/lib/tiket-status";
 import { notifTiketSelesai } from "@/lib/notifikasi";
 import { purgeRemoteScreenshots } from "@/lib/remote-cleanup";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type ActionResult = {
   error?: string;
@@ -55,7 +57,7 @@ async function writeEvents(
   events: Array<{
     ticket_id: string;
     aktor_id: string;
-    jenis: "status" | "assign";
+    jenis: "status" | "assign" | "komentar";
     dari: string | null;
     ke: string;
   }>,
@@ -124,6 +126,9 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
   ]);
 
   revalidatePath("/tiket");
+  revalidatePath("/antrian");
+  revalidatePath("/dashboard");
+  revalidatePath("/laporan");
   revalidatePath(`/tiket/${ticketId}`);
 
   if (eventError) {
@@ -138,6 +143,7 @@ export async function changeTicketStatus(
   ticketId: string,
   nextStatus: TicketStatus,
   completion?: { poinKesulitan: number; catatanSolusi: string },
+  options?: { reason?: string },
 ): Promise<ActionResult> {
   if (!uuidPattern.test(ticketId)) return { error: "ID tiket tidak valid." };
   if (
@@ -162,7 +168,7 @@ export async function changeTicketStatus(
 
   const { data: ticket, error: readError } = await context.supabase
     .from("tickets")
-    .select("id, it_id, status, diproses_pada")
+    .select("id, nomor_tiket, pembuat_id, it_id, status, diproses_pada")
     .eq("id", ticketId)
     .maybeSingle();
 
@@ -248,7 +254,18 @@ export async function changeTicketStatus(
     return { error: "Tiket berubah di sesi lain. Muat ulang halaman." };
   }
 
-  const eventError = await writeEvents(context, [
+  const waitingReason =
+    nextStatus === "menunggu_user" && typeof options?.reason === "string"
+      ? options.reason.trim().slice(0, 5000)
+      : "";
+
+  const eventsToInsert: Array<{
+    ticket_id: string;
+    aktor_id: string;
+    jenis: "status" | "komentar";
+    dari: string | null;
+    ke: string;
+  }> = [
     {
       ticket_id: ticketId,
       aktor_id: context.userId,
@@ -256,9 +273,68 @@ export async function changeTicketStatus(
       dari: currentStatus,
       ke: nextStatus,
     },
-  ]);
+  ];
+
+  let commentError: string | null = null;
+  if (nextStatus === "menunggu_user" && waitingReason) {
+    const { data: actorProfile } = await context.supabase
+      .from("users")
+      .select("nama")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    const { error: insertCommentError } = await context.supabase
+      .from("ticket_comments")
+      .insert({
+        ticket_id: ticketId,
+        aktor_id: context.userId,
+        penulis_nama: (actorProfile?.nama ?? "Tim IT").slice(0, 120),
+        penulis_peran: context.role,
+        is_internal: false,
+        isi: waitingReason,
+      });
+
+    if (insertCommentError) {
+      commentError = insertCommentError.message;
+    }
+
+    eventsToInsert.push({
+      ticket_id: ticketId,
+      aktor_id: context.userId,
+      jenis: "komentar",
+      dari: "publik",
+      ke: waitingReason.slice(0, 140),
+    });
+  }
+
+  const eventError = await writeEvents(context, eventsToInsert);
 
   let notificationError: string | null = null;
+  if (nextStatus === "menunggu_user" && ticket.pembuat_id) {
+    try {
+      const admin = createAdminClient();
+      const { data: creator } = await admin
+        .from("users")
+        .select("id, telegram_id")
+        .eq("id", ticket.pembuat_id)
+        .maybeSingle();
+      if (creator) {
+        await dispatchUserNotification({
+          userId: creator.id,
+          ticketId,
+          jenis: "ticket_waiting_user",
+          judul: `Menunggu respons Anda (${ticket.nomor_tiket})`,
+          pesan: waitingReason
+            ? waitingReason
+            : `Tim IT menunggu informasi tambahan atau kesiapan remote Anda pada tiket ${ticket.nomor_tiket}.`,
+          tautan: `/tiket/${ticketId}`,
+          telegramId: creator.telegram_id,
+        });
+      }
+    } catch (err) {
+      console.error("Gagal mengirim notifikasi menunggu user:", err);
+    }
+  }
   if (nextStatus === "selesai") {
     await purgeRemoteScreenshots(ticketId).catch((err) => {
       console.error("Gagal membersihkan foto remote saat selesai:", err);
@@ -281,6 +357,7 @@ export async function changeTicketStatus(
   revalidatePath(`/tiket/${ticketId}`);
 
   const warnings = [
+    commentError && `gagal menyimpan komentar alasan: ${commentError}`,
     eventError && `gagal menulis timeline: ${eventError}`,
     notificationError && `gagal mengirim notifikasi: ${notificationError}`,
   ].filter((warning): warning is string => Boolean(warning));

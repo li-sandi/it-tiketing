@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { claimTicket } from "@/app/(app)/tiket/[id]/actions";
 import { PrioritasBadge, StatusBadge } from "@/components/tiket/StatusBadge";
+import { useToast } from "@/components/ui/ToastProvider";
 import { ticketStatusLabels, type TicketStatus } from "@/lib/tiket-status";
 
 export type TicketBoardRow = {
@@ -15,6 +18,10 @@ export type TicketBoardRow = {
   site?: string | null;
   deskripsi?: string | null;
   aging_level?: number | null;
+  sla_respon_batas?: string | null;
+  sla_resolusi_batas?: string | null;
+  sla_paused_at?: string | null;
+  it_id?: string | null;
   canOpen: boolean;
 };
 
@@ -28,21 +35,89 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatCompactSla(ticket: TicketBoardRow, nowMs: number | null): {
+  label: string;
+  tone: "normal" | "warn" | "breach" | "paused";
+} {
+  if (
+    ticket.sla_paused_at ||
+    ["menunggu_user", "menunggu_pengadaan", "dijadwalkan_kunjungan"].includes(
+      ticket.status,
+    )
+  ) {
+    return { label: "Dijeda", tone: "paused" };
+  }
+  if (["selesai", "ditutup"].includes(ticket.status)) {
+    return { label: "Selesai", tone: "normal" };
+  }
+  const targetIso =
+    ticket.status === "baru"
+      ? ticket.sla_respon_batas ?? ticket.sla_resolusi_batas
+      : ticket.sla_resolusi_batas ?? ticket.sla_respon_batas;
+
+  if (!targetIso || nowMs === null) return { label: "-", tone: "normal" };
+  const targetMs = new Date(targetIso).getTime();
+  if (!Number.isFinite(targetMs)) return { label: "-", tone: "normal" };
+
+  const diff = targetMs - nowMs;
+  if (diff <= 0) {
+    const overdueMin = Math.max(1, Math.floor(Math.abs(diff) / 60_000));
+    if (overdueMin >= 60) {
+      return { label: `Lewat ${Math.floor(overdueMin / 60)}j`, tone: "breach" };
+    }
+    return { label: `Lewat ${overdueMin}m`, tone: "breach" };
+  }
+
+  const mins = Math.ceil(diff / 60_000);
+  if (mins < 60) {
+    return {
+      label: `Sisa ${mins}m`,
+      tone: mins <= 15 ? "warn" : "normal",
+    };
+  }
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return {
+    label: remMins > 0 ? `Sisa ${hours}j ${remMins}m` : `Sisa ${hours}j`,
+    tone: hours < 1 ? "warn" : "normal",
+  };
+}
+
 export default function TicketBoardClient({
   tickets,
   emptyMessage,
   showSite = true,
   showDescription = false,
+  enableQuickClaim = false,
 }: {
   tickets: TicketBoardRow[];
   emptyMessage: string;
   showSite?: boolean;
   showDescription?: boolean;
+  enableQuickClaim?: boolean;
 }) {
+  const router = useRouter();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState<"priority" | "newest" | "oldest">("priority");
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  const hasSlaColumns = tickets.some(
+    (t) => Boolean(t.sla_respon_batas || t.sla_resolusi_batas),
+  );
+
+  useEffect(() => {
+    if (!hasSlaColumns) return;
+    const initId = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => {
+      window.clearTimeout(initId);
+      window.clearInterval(id);
+    };
+  }, [hasSlaColumns]);
 
   const availableStatuses = useMemo(
     () => Array.from(new Set(tickets.map((t) => t.status))),
@@ -77,6 +152,53 @@ export default function TicketBoardClient({
     });
   }, [tickets, search, priorityFilter, statusFilter, sortBy]);
 
+  async function handleQuickClaim(ticket: TicketBoardRow) {
+    setClaimingId(ticket.id);
+    try {
+      const result = await claimTicket(ticket.id);
+      if (result.error) {
+        toast(result.error, "error");
+        return;
+      }
+      toast(
+        result.notice ?? `Tiket ${ticket.nomor_tiket} berhasil diambil.`,
+        "success",
+      );
+      router.refresh();
+    } catch {
+      toast("Gagal mengambil tiket.", "error");
+    } finally {
+      setClaimingId(null);
+    }
+  }
+
+  function renderSlaPill(ticket: TicketBoardRow) {
+    const sla = formatCompactSla(ticket, nowMs);
+    const style =
+      sla.tone === "breach"
+        ? "border-red-300 bg-red-50 text-red-800 font-semibold"
+        : sla.tone === "warn"
+          ? "border-amber-300 bg-amber-50 text-amber-900 font-semibold"
+          : sla.tone === "paused"
+            ? "border-slate-300 bg-[var(--surface-muted)] text-[var(--secondary)]"
+            : "border-emerald-200 bg-emerald-50 text-emerald-800";
+    return (
+      <span
+        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] tabular-nums ${style}`}
+      >
+        {sla.label}
+      </span>
+    );
+  }
+
+  function canQuickClaimTicket(ticket: TicketBoardRow) {
+    return (
+      enableQuickClaim &&
+      !ticket.it_id &&
+      (ticket.status === "baru" || ticket.status === "menunggu_pengadaan")
+    );
+  }
+
   if (tickets.length === 0) {
     return (
       <div className="rounded-xl border bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted)]">
@@ -93,7 +215,7 @@ export default function TicketBoardClient({
           aria-label="Cari nomor tiket, kategori, atau deskripsi"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari nomor tiket atau kategori..."
+          placeholder="Cari nomor tiket atau kategori"
           className="min-w-48 flex-1 rounded-lg border px-3 py-1.5 text-sm"
         />
         <select
@@ -143,7 +265,6 @@ export default function TicketBoardClient({
         </div>
       ) : (
         <>
-          {/* Desktop Table */}
           <div className="hidden overflow-x-auto rounded-xl border bg-[var(--surface)] shadow-xs md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-slate-50 text-xs uppercase text-[var(--muted)]">
@@ -152,6 +273,9 @@ export default function TicketBoardClient({
                   <th className="px-4 py-3 font-medium">Prioritas</th>
                   <th className="px-4 py-3 font-medium">Kategori</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  {hasSlaColumns && (
+                    <th className="px-4 py-3 font-medium">Sisa SLA</th>
+                  )}
                   <th className="px-4 py-3 font-medium">Masuk (WIB)</th>
                   <th className="px-4 py-3 font-medium text-right">Aksi</th>
                 </tr>
@@ -188,20 +312,37 @@ export default function TicketBoardClient({
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge status={t.status} />
                     </td>
+                    {hasSlaColumns && (
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {renderSlaPill(t)}
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-[var(--muted)]">
                       {formatDate(t.dibuat_pada)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
-                      {t.canOpen ? (
-                        <Link
-                          href={`/tiket/${t.id}`}
-                          className="inline-flex min-h-8 items-center rounded-lg border bg-[var(--surface)] px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
-                        >
-                          Buka
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-[var(--muted)]">Terbatas</span>
-                      )}
+                      <div className="inline-flex items-center gap-2">
+                        {canQuickClaimTicket(t) && (
+                          <button
+                            type="button"
+                            disabled={claimingId === t.id}
+                            onClick={() => void handleQuickClaim(t)}
+                            className="inline-flex min-h-8 items-center rounded-lg bg-[#1d4ed8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
+                          >
+                            {claimingId === t.id ? "Mengambil" : "Ambil"}
+                          </button>
+                        )}
+                        {t.canOpen ? (
+                          <Link
+                            href={`/tiket/${t.id}`}
+                            className="inline-flex min-h-8 items-center rounded-lg border bg-[var(--surface)] px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                          >
+                            Buka
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-[var(--muted)]">-</span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -209,42 +350,55 @@ export default function TicketBoardClient({
             </table>
           </div>
 
-          {/* Mobile Cards */}
-          <div className="space-y-2.5 md:hidden">
-            {visible.map((t) => {
-              const card = (
-                <div className="space-y-1.5 rounded-xl border bg-[var(--surface)] p-4 shadow-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-medium tabular-nums text-[var(--muted)]">
+          <ul className="space-y-2.5 md:hidden">
+            {visible.map((t) => (
+              <li key={t.id}>
+                <div className="rounded-xl border bg-[var(--surface)] p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--muted)]">
                       {t.nomor_tiket}
                     </span>
-                    <PrioritasBadge prioritas={t.prioritas} />
-                    <StatusBadge status={t.status} />
+                    <div className="flex items-center gap-1.5">
+                      {hasSlaColumns && renderSlaPill(t)}
+                      <PrioritasBadge prioritas={t.prioritas} />
+                      <StatusBadge status={t.status} />
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                  <p className="mt-2 font-medium text-[var(--foreground)]">
                     {t.kategori}
                   </p>
                   {showDescription && t.deskripsi && (
-                    <p className="line-clamp-2 text-xs text-[var(--secondary)]">
+                    <p className="mt-1 line-clamp-2 text-xs text-[var(--secondary)]">
                       {t.deskripsi}
                     </p>
                   )}
-                  <p className="text-xs text-[var(--muted)]">
-                    {showSite && t.site ? `${t.site} · ` : ""}
-                    {formatDate(t.dibuat_pada)}
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                    <span className="tabular-nums">{formatDate(t.dibuat_pada)}</span>
+                    <div className="flex items-center gap-2">
+                      {canQuickClaimTicket(t) && (
+                        <button
+                          type="button"
+                          disabled={claimingId === t.id}
+                          onClick={() => void handleQuickClaim(t)}
+                          className="inline-flex min-h-8 items-center rounded-lg bg-[#1d4ed8] px-3 py-1 font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
+                        >
+                          {claimingId === t.id ? "Mengambil" : "Ambil"}
+                        </button>
+                      )}
+                      {t.canOpen && (
+                        <Link
+                          href={`/tiket/${t.id}`}
+                          className="font-semibold text-blue-700 hover:underline"
+                        >
+                          Buka detail
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              );
-
-              return t.canOpen ? (
-                <Link key={t.id} href={`/tiket/${t.id}`} className="block">
-                  {card}
-                </Link>
-              ) : (
-                <div key={t.id}>{card}</div>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </div>

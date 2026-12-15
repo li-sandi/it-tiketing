@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import ImageLightbox from "@/components/ui/ImageLightbox";
 import { useToast } from "@/components/ui/ToastProvider";
 
 type RevealedCred = {
@@ -33,6 +34,8 @@ export default function RemoteCredentialPanel({
   const [credentials, setCredentials] = useState<RevealedCred[] | null>(null);
   const [photos, setPhotos] = useState<RemotePhoto[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
 
   async function handleReveal() {
     setConfirmOpen(false);
@@ -97,7 +100,7 @@ export default function RemoteCredentialPanel({
             onClick={() => setConfirmOpen(true)}
             className="min-h-9 rounded-lg bg-[#1d4ed8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {loading ? "Membuka..." : "Tampilkan Kredensial Remote"}
+            {loading ? "Membuka" : "Tampilkan Kredensial Remote"}
           </button>
         )}
       </div>
@@ -169,30 +172,46 @@ export default function RemoteCredentialPanel({
 
           {photos.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-gray-600">
-                Foto / Screenshot Layar Remote (otomatis terhapus saat tiket
-                selesai):
+              <p className="mb-2 text-xs font-medium text-[var(--secondary)]">
+                Foto / Screenshot Layar Remote (otomatis terhapus saat tiket selesai):
               </p>
               <div className="grid grid-cols-2 gap-3">
-                {photos.map((photo) =>
+                {photos.map((photo, idx) =>
                   photo.url ? (
-                    <a
+                    <button
                       key={photo.id}
-                      href={photo.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="overflow-hidden rounded border"
+                      type="button"
+                      onClick={() => {
+                        setLightboxIndex(idx);
+                        setLightboxOpen(true);
+                      }}
+                      className="group relative overflow-hidden rounded-lg border bg-[var(--surface-muted)] text-left"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={photo.url}
                         alt="Foto kredensial remote"
-                        className="h-40 w-full object-cover"
+                        className="h-40 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                       />
-                    </a>
+                      <span className="absolute bottom-2 right-2 rounded-md border border-slate-700/40 bg-slate-900/75 px-2 py-0.5 text-[11px] font-medium text-white">
+                        Perbesar
+                      </span>
+                    </button>
                   ) : null,
                 )}
               </div>
+              <ImageLightbox
+                images={photos
+                  .filter((p): p is { id: string; url: string } => Boolean(p.url))
+                  .map((p) => ({
+                    url: p.url,
+                    alt: "Foto kredensial remote",
+                    caption: "Screenshot layar remote (otomatis terhapus saat selesai)",
+                  }))}
+                initialIndex={lightboxIndex}
+                open={lightboxOpen}
+                onClose={() => setLightboxOpen(false)}
+              />
             </div>
           )}
 
