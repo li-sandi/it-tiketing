@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cekCronSecret } from "@/lib/cron-auth";
+import { catatHeartbeat } from "@/lib/cron-heartbeat";
 import { notifTiketDitutupOtomatis } from "@/lib/notifikasi";
 import { purgeRemoteScreenshots } from "@/lib/remote-cleanup";
 import { getFeatureFlags } from "@/lib/settings";
@@ -88,6 +89,8 @@ export async function GET(request: Request) {
       }
     }
 
+    await catatHeartbeat("auto-close");
+
     return NextResponse.json({
       ok: true,
       mode: flags.auto_close_follow_sla ? "sla" : "24h",
@@ -100,6 +103,7 @@ export async function GET(request: Request) {
       error instanceof Error
         ? error.message
         : "Terjadi kesalahan saat auto-close tiket.";
+    await catatHeartbeat("auto-close", message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -4,7 +4,7 @@ Paket ini dipasang ke repo yang sudah ada (`li-sandi/it-tiketing`), bukan ke rep
 SaaS baru seperti yang diasumsikan README paket. Skill di `.claude/skills/` dipakai
 sebagai pagar kerja F2 (lihat `docs/F2_FONDASI.md`).
 
-Yang sengaja tidak dipasang:
+Yang tidak dipasang apa adanya:
 
 - `CLAUDE.md` paket dipasang di root atas OK MIko (15 Des 2026), dengan catatan pembuka soal perbedaan di bawah.
 - `.env.example` paket. Repo sudah punya versi yang lebih lengkap; hanya nama

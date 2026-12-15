@@ -1,6 +1,6 @@
 # Rencana F2: fondasi yang bisa dipercaya
 
-Status: usulan, menunggu persetujuan sebelum kode produksi diubah. Disusun 14 Des 2026 dari paket handoff (P0 audit 8 Des) dan pengecekan kode di branch `claude/project-thread-rd0cen`.
+Status: disetujui MIko 14 Des 2026. F2-1 dikerjakan di migrasi 0036 (uji lokal lulus, belum diterapkan ke live). Celah peran dari cek live ditutup di migrasi 0035 (sudah di live).
 
 Multi-tenant (S1) dijeda di titik aman: migrasi 0034 dan bagian pertama langkah 2 ada di branch yang sama, belum diterapkan ke live. Kalau F2 di-merge duluan ke `main`, branch PR F2 dibuat dari `main` agar tidak membawa kode multi-tenant.
 
@@ -19,6 +19,12 @@ Multi-tenant (S1) dijeda di titik aman: migrasi 0034 dan bagian pertama langkah 
 Setiap PR kecil, punya tes pembukti, dan bisa di-merge sendiri.
 
 ### PR F2-1: Cron SLA otoritatif + heartbeat + alarm
+
+Langkah deploy (urut):
+1. Deploy app yang memuat `lib/cron-heartbeat.ts` dan pastikan env `CRON_SECRET` terisi di hosting.
+2. Isi Supabase Vault (Dashboard > Project Settings > Vault): `cron_base_url`, `cron_secret`, `telegram_bot_token`, `telegram_alarm_chat_id`.
+3. Terapkan migrasi 0036 ke live. Tanpa langkah 1, alarm menyala 10 menit kemudian karena tabel heartbeat belum ditulis.
+4. Cek `select * from public.cron_heartbeats` dan `cron.job_run_details` beberapa menit kemudian.
 
 - Pemicu utama pindah ke database: `pg_cron` + `pg_net` di Supabase (gratis) memanggil `/api/cron/sla-check` tiap menit dan `/api/cron/auto-close` tiap 15 menit. `CRON_SECRET` disimpan di Supabase Vault, bukan di SQL.
 - Tabel `cron_heartbeats (job, terakhir_ok, terakhir_error)` diperbarui oleh endpoint di akhir run yang sukses.

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cekCronSecret } from "@/lib/cron-auth";
+import { catatHeartbeat } from "@/lib/cron-heartbeat";
 import { notifSlaAging, notifyTicketRecipients } from "@/lib/notifikasi";
 import { ambangWarningMenit } from "@/lib/sla";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -210,6 +211,8 @@ ${description}
       }
     }
 
+    await catatHeartbeat("sla-check");
+
     return NextResponse.json({
       ok: true,
       totalTiket: tickets?.length ?? 0,
@@ -220,6 +223,7 @@ ${description}
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Terjadi kesalahan saat mengecek SLA.";
+    await catatHeartbeat("sla-check", message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

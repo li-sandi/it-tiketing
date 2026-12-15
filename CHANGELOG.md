@@ -4,6 +4,18 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — F2-1 cron SLA + tutup celah peran
+
+### Keamanan (Security)
+- `supabase/migrations/0035_close_legacy_policy_escalation.sql` — menghapus policy lama di database live yang membuat user login bisa mengubah perannya sendiri jadi admin, mencabut hak tulis tabel `users` dari klien, dan menambah trigger penjaga peran. Sudah diterapkan ke live 15 Des 2026.
+
+### Ditambahkan & Diubah (Added & Changed)
+- `supabase/migrations/0036_cron_sla_heartbeat.sql` — pemicu cron SLA pindah ke `pg_cron` + `pg_net` (sla-check tiap menit, auto-close tiap 15 menit), tabel `cron_heartbeats`, dan alarm Telegram dari database kalau sla-check tidak sukses lebih dari 10 menit. Rahasia dibaca dari Supabase Vault.
+- `app/api/cron/sla-check` dan `auto-close` mencatat heartbeat sukses/gagal (`lib/cron-heartbeat.ts`).
+- `.github/workflows/sla-check.yml` — jadwal dihapus, tinggal pemicu manual sebagai cadangan.
+
+---
+
 ## [2026-12-14] — Pengerasan portal publik (persiapan SaaS)
 
 ### Keamanan (Security)
