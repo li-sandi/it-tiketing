@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { groupLabel } from "@/lib/kategori-label";
 import type { Prioritas } from "@/lib/prioritas";
 
 export type CategoryOption = {
@@ -16,33 +17,8 @@ export type CategoryOption = {
   stock_kode?: string | null;
 };
 
-// Nama kelompok di database memakai istilah IT. Di layar pelapor ditampilkan
-// dengan bahasa sehari-hari; kelompok baru yang belum dipetakan tampil apa adanya.
-const GROUP_LABELS: Record<string, { title: string; hint: string }> = {
-  "Network & VPN": {
-    title: "Internet, Jaringan & VPN",
-    hint: "Internet mati atau lambat, VPN tidak bisa tersambung",
-  },
-  "Hardware & Periferal": {
-    title: "Perangkat & Aksesoris",
-    hint: "Headset, mouse, charger, kabel, printer, laptop rusak",
-  },
-  "Laptop Lifecycle & Performa": {
-    title: "Laptop Lemot & Setup Laptop",
-    hint: "Laptop lemot atau panas, tambah RAM, siapkan laptop baru",
-  },
-  "Software & Aplikasi": {
-    title: "Aplikasi & Windows",
-    hint: "Genesys, MicroSIP, WPS error, instal aplikasi atau Windows",
-  },
-};
-
 function groupOf(category: CategoryOption) {
   return category.grup?.trim() || "Lainnya";
-}
-
-function groupLabel(group: string) {
-  return GROUP_LABELS[group] ?? { title: group, hint: "" };
 }
 
 export default function CategoryGroupSelector({

@@ -4,6 +4,14 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Ringkasan kesibukan tim IT di halaman lapor
+
+- `/lapor`: kotak "Yang sedang dikerjakan tim IT" di atas formulir: jumlah tiket sedang dikerjakan, menunggu giliran, dan tertunda (menunggu konfirmasi/jadwal/barang), grup masalah yang sedang ditangani, serta jumlah gangguan mendesak (P0/P1) yang didahulukan.
+- `lib/data/queue-summary.ts` (baru): query hanya `status, prioritas, categories(grup)` untuk tiket terbuka yang tidak digabung; tanpa deskripsi, nomor tiket, nama/kontak pelapor, site, atau petugas. Cache `minutes` (tag `queue-summary`).
+- `lib/antrian-publik.ts` (baru): fungsi murni `summarizeQueue`. `components/public/ItQueueSummary.tsx` (baru): kalau gagal dimuat, kotak disembunyikan dan form tetap tampil.
+- `lib/kategori-label.ts` (baru): label grup berbahasa awam dipindah dari `CategoryGroupSelector` agar dipakai bersama.
+- Tes: `lib/__tests__/antrian-publik.test.ts` (5 tes), termasuk cek kolom sensitif tidak diambil.
+
 ## [2026-12-15] — Halaman publik ramah karyawan awam
 
 - `components/tiket/CategoryGroupSelector.tsx`: pemilih kategori dua langkah (tombol kelompok berbahasa awam, lalu radio kategori). Dropdown dan kode prioritas dihapus dari tampilan pelapor.
