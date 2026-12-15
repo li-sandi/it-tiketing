@@ -13,6 +13,8 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 - `supabase/migrations/0036_cron_sla_heartbeat.sql` — pemicu cron SLA pindah ke `pg_cron` + `pg_net` (sla-check tiap menit, auto-close tiap 15 menit), tabel `cron_heartbeats`, dan alarm Telegram dari database kalau sla-check tidak sukses lebih dari 10 menit. Rahasia dibaca dari Supabase Vault.
 - `app/api/cron/sla-check` dan `auto-close` mencatat heartbeat sukses/gagal (`lib/cron-heartbeat.ts`).
 - `.github/workflows/sla-check.yml` — jadwal dihapus, tinggal pemicu manual sebagai cadangan.
+- `supabase/migrations/0037_lock_postgrest_paths.sql` (F2-2) — anon tidak bisa menulis tabel apa pun lewat PostgREST, TRUNCATE dicabut dari klien, DELETE dari authenticated dicabut kecuali `push_subscriptions`, kolom `tickets.akses_token` tidak bisa dibaca klien, dan policy lama berperan `public` dipersempit ke authenticated (dua yang longgar dihapus).
+- `supabase/tests/postgrest_lockdown.sql` + job CI `database` — uji per peran (anon, user, GA, IT) yang dijalankan sesudah replay semua migrasi.
 
 ---
 

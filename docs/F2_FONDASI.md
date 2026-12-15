@@ -1,6 +1,6 @@
 # Rencana F2: fondasi yang bisa dipercaya
 
-Status: disetujui MIko 14 Des 2026. F2-1 dikerjakan di migrasi 0036 (uji lokal lulus, belum diterapkan ke live). Celah peran dari cek live ditutup di migrasi 0035 (sudah di live).
+Status: disetujui MIko 14 Des 2026. F2-1 dikerjakan di migrasi 0036 (uji lokal lulus, belum diterapkan ke live). Celah peran dari cek live ditutup di migrasi 0035 (sudah di live). F2-2 dikerjakan di migrasi 0037 + `supabase/tests/postgrest_lockdown.sql` (uji lokal lulus, belum di live).
 
 Multi-tenant (S1) dijeda di titik aman: migrasi 0034 dan bagian pertama langkah 2 ada di branch yang sama, belum diterapkan ke live. Kalau F2 di-merge duluan ke `main`, branch PR F2 dibuat dari `main` agar tidak membawa kode multi-tenant.
 
@@ -39,6 +39,11 @@ Langkah deploy (urut):
 - Audit semua policy INSERT/UPDATE (`attachments`, `remote_credentials`, `ticket_comments`, `ticket_events`, `knowledge_articles`) terhadap validasi di route: yang bisa dilewati lewat PostgREST langsung dicabut atau diperketat `with check`.
 - Tes: skrip SQL di Supabase lokal yang login sebagai user/GA/IT lalu mencoba baca `akses_token`, insert tiket P0, dan delete. Semua harus ditolak. Jalankan di CI bersama `db reset`.
 - Risiko: fitur yang diam-diam memakai client user untuk menulis akan gagal. Mitigasi: grep pemakaian client user, plus E2E sebelum merge.
+
+Catatan F2-2:
+- 0037 tidak bergantung pada 0034/0036 dan bisa diterapkan ke live sendiri.
+- Celah tersisa: user login masih bisa mengisi `prioritas` sendiri saat membuat tiket lewat `TicketForm` (prioritas dihitung di browser). Di live belum ada akun berperan `user`, jadi risikonya kecil sekarang; perbaikannya memindah hitung prioritas ke server, dijadwalkan bersama F2-4.
+- Halaman yang membaca lewat client user diuji lewat tes SQL, belum lewat E2E login.
 
 ### PR F2-3: Anti-banjir publik (Turnstile)
 
