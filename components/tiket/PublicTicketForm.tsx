@@ -16,6 +16,10 @@ import HandlingChoice, { defaultHandling } from "@/components/tiket/HandlingChoi
 import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
+import {
+  SelfHelpConfirmDialog,
+  SelfHelpIntroDialog,
+} from "@/components/tiket/SelfHelpDialogs";
 import ImageDropzone from "@/components/ui/ImageDropzone";
 import { isValidEmployeeId, normalizeEmployeeId } from "@/lib/karyawan";
 import { parseAturanKenaikan } from "@/lib/prioritas";
@@ -65,6 +69,10 @@ export default function PublicTicketForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<string | null>(null);
+  // Popup "atasi sendiri" tampil otomatis tiap kali halaman Lapor dibuka.
+  const [introOpen, setIntroOpen] = useState(true);
+  // Popup checklist tampil setelah isian lolos cek, sebelum tiket dikirim.
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const shouldResetRef = useRef(false);
 
@@ -89,6 +97,7 @@ export default function PublicTicketForm({
     setRequestUpgradeRam(false);
     setError(null);
     setErrorField(null);
+    setConfirmOpen(false);
     setLoading(false);
     formRef.current?.reset();
   }, [singleSite?.id]);
@@ -128,6 +137,9 @@ export default function PublicTicketForm({
     },
     [],
   );
+
+  const closeIntro = useCallback(() => setIntroOpen(false), []);
+  const cancelConfirm = useCallback(() => setConfirmOpen(false), []);
 
   // Tampilkan pesan tepat di bawah isian yang bermasalah lalu gulir ke sana,
   // supaya pelapor tidak perlu mencari isian mana yang kurang.
@@ -199,6 +211,13 @@ export default function PublicTicketForm({
       return fail("Ukuran foto maksimal 5 MB.", "public-photo");
     }
 
+    // Tiket baru dikirim setelah pelapor mencentang checklist atasi sendiri.
+    setConfirmOpen(true);
+  }
+
+  async function sendTicket() {
+    if (!category || loading) return;
+    setConfirmOpen(false);
     setLoading(true);
     const formData = new FormData();
     formData.set("nama", nama);
@@ -590,6 +609,13 @@ export default function PublicTicketForm({
       >
         {loading ? "Mengirim tiket..." : "Kirim Tiket"}
       </button>
+
+      <SelfHelpIntroDialog open={introOpen} onClose={closeIntro} />
+      <SelfHelpConfirmDialog
+        open={confirmOpen}
+        onCancel={cancelConfirm}
+        onConfirm={() => void sendTicket()}
+      />
     </form>
   );
 }
