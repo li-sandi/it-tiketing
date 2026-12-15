@@ -188,3 +188,36 @@ describe("laporan metrics and CSV escaping", () => {
     expect(prevQuarterlyQ1.end.toISOString()).toBe("2025-12-31T17:00:00.000Z");
   });
 });
+
+describe("kepatuhan SLA memakai batas awal", () => {
+  const base = {
+    id: "1",
+    nomor_tiket: "TKT-1",
+    prioritas: "P0",
+    status: "selesai",
+    it_id: "it-a",
+    category_id: "cat-1",
+    poin_kesulitan: null,
+    rating: null,
+    dibuat_pada: "2026-11-26T01:00:00.000Z",
+    diproses_pada: "2026-11-26T01:02:00.000Z",
+    selesai_pada: "2026-11-26T03:00:00.000Z",
+    sla_respon_batas: "2026-11-26T01:05:00.000Z",
+  };
+
+  it("tidak lolos kalau batas sudah diundur aging/reset tetapi target awal terlewat", () => {
+    const metrics = computeWorkloadMetrics(
+      [{ ...base, sla_resolusi_batas: "2026-11-26T05:00:00.000Z", sla_resolusi_batas_awal: "2026-11-26T01:30:00.000Z", sla_total_paused_seconds: 0 }],
+      [{ id: "it-a", nama: "Andi" }],
+    );
+    expect(metrics.summary.slaPatuhPersen).toBe(0);
+  });
+
+  it("waktu jeda resmi (menunggu user/barang) tetap dihitung", () => {
+    const metrics = computeWorkloadMetrics(
+      [{ ...base, sla_resolusi_batas: "2026-11-26T05:00:00.000Z", sla_resolusi_batas_awal: "2026-11-26T01:30:00.000Z", sla_total_paused_seconds: 2 * 3600 }],
+      [{ id: "it-a", nama: "Andi" }],
+    );
+    expect(metrics.summary.slaPatuhPersen).toBe(100);
+  });
+});
