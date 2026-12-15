@@ -4,6 +4,8 @@ import PublicHeader from "@/components/layout/PublicHeader";
 import ItQueueSummary from "@/components/public/ItQueueSummary";
 import PublicTicketForm from "@/components/tiket/PublicTicketForm";
 import { getActiveCategories } from "@/lib/data/categories";
+import { queueHeadline } from "@/lib/antrian-publik";
+import { getPublicQueueSummary } from "@/lib/data/queue-summary";
 import { getActiveSites } from "@/lib/data/sites";
 import { getInventoryStocks } from "@/lib/data/stocks";
 
@@ -35,11 +37,13 @@ function FormUnavailable() {
 }
 
 async function PublicReportFormLoader() {
-  const [categoriesResult, sitesResult, stocksResult] = await Promise.allSettled([
-    getActiveCategories({ includeInternal: false }),
-    getActiveSites(),
-    getInventoryStocks(),
-  ]);
+  const [categoriesResult, sitesResult, stocksResult, queueResult] =
+    await Promise.allSettled([
+      getActiveCategories({ includeInternal: false }),
+      getActiveSites(),
+      getInventoryStocks(),
+      getPublicQueueSummary(),
+    ]);
 
   if (categoriesResult.status === "rejected" || sitesResult.status === "rejected") {
     // Detail teknis cukup di log server; pelapor diberi langkah yang jelas.
@@ -57,6 +61,8 @@ async function PublicReportFormLoader() {
   const categories = categoriesResult.value;
   const sites = sitesResult.value;
   const stocks = stocksResult.status === "fulfilled" ? stocksResult.value : [];
+  const queueStatus =
+    queueResult.status === "fulfilled" ? queueHeadline(queueResult.value) : null;
 
   if (!categories.length || !sites.length) {
     console.error("Form lapor kosong: kategori aktif atau site belum ada.");
@@ -68,6 +74,7 @@ async function PublicReportFormLoader() {
       categories={categories}
       sites={sites}
       stocks={stocks}
+      queueStatus={queueStatus}
     />
   );
 }

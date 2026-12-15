@@ -72,3 +72,18 @@ export function summarizeQueue(rows: QueueTicketRow[]): PublicQueueSummary {
 
   return summary;
 }
+
+/** Satu kalimat status tim IT untuk pelapor, selalu terisi (juga saat kosong). */
+export function queueHeadline(summary: PublicQueueSummary): string {
+  const { sedangDikerjakan, menungguGiliran, menungguPihakLain } = summary;
+  if (sedangDikerjakan + menungguGiliran + menungguPihakLain === 0) {
+    return "Tim IT sedang tidak menangani tiket. Laporan Anda bisa langsung dikerjakan.";
+  }
+  const awal =
+    sedangDikerjakan > 0
+      ? `Tim IT sedang mengerjakan ${sedangDikerjakan} tiket`
+      : "Tim IT sedang tidak mengerjakan tiket";
+  const antre =
+    menungguGiliran > 0 ? `, ${menungguGiliran} tiket menunggu giliran` : "";
+  return `${awal}${antre}.`;
+}

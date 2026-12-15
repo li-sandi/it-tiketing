@@ -114,9 +114,12 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 export function SelfHelpIntroDialog({
   open,
   onClose,
+  queueStatus,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Kalimat status tim IT (aman untuk publik); disembunyikan kalau tidak ada. */
+  queueStatus?: string | null;
 }) {
   return (
     <DialogShell
@@ -134,6 +137,11 @@ export function SelfHelpIntroDialog({
         </h2>
         <CloseButton onClick={onClose} />
       </div>
+      {queueStatus ? (
+        <p className="mt-2 rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-sm font-medium text-[var(--foreground)]">
+          {queueStatus}
+        </p>
+      ) : null}
       <p id="self-help-intro-desc" className="mt-1 text-sm text-[var(--secondary)]">
         Banyak masalah selesai dalam beberapa menit tanpa menunggu tim IT. Coba
         langkah ini sebelum membuat tiket:

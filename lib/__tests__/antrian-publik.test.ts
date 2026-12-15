@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: createAdminClientMock }));
 
-import { summarizeQueue } from "@/lib/antrian-publik";
+import { queueHeadline, summarizeQueue } from "@/lib/antrian-publik";
 import { getPublicQueueSummary } from "@/lib/data/queue-summary";
 
 describe("summarizeQueue", () => {
@@ -97,5 +97,30 @@ describe("getPublicQueueSummary", () => {
   it("melempar error kalau query gagal (komponen menelannya)", async () => {
     mockAdmin({ data: null, error: { message: "boom" } });
     await expect(getPublicQueueSummary()).rejects.toThrow("ringkasan antrian");
+  });
+});
+
+describe("queueHeadline", () => {
+  const kosong = summarizeQueue([]);
+  it("antrian kosong tetap memberi kalimat status", () => {
+    expect(queueHeadline(kosong)).toBe(
+      "Tim IT sedang tidak menangani tiket. Laporan Anda bisa langsung dikerjakan.",
+    );
+  });
+  it("menyebut tiket yang dikerjakan dan yang menunggu", () => {
+    expect(queueHeadline({ ...kosong, sedangDikerjakan: 2, menungguGiliran: 3 })).toBe(
+      "Tim IT sedang mengerjakan 2 tiket, 3 tiket menunggu giliran.",
+    );
+    expect(queueHeadline({ ...kosong, sedangDikerjakan: 1 })).toBe(
+      "Tim IT sedang mengerjakan 1 tiket.",
+    );
+  });
+  it("tidak ada yang dikerjakan tapi ada antrian", () => {
+    expect(queueHeadline({ ...kosong, menungguGiliran: 1 })).toBe(
+      "Tim IT sedang tidak mengerjakan tiket, 1 tiket menunggu giliran.",
+    );
+    expect(queueHeadline({ ...kosong, menungguPihakLain: 1 })).toBe(
+      "Tim IT sedang tidak mengerjakan tiket.",
+    );
   });
 });
