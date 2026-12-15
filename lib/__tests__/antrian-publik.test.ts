@@ -60,43 +60,69 @@ describe("summarizeQueue", () => {
 });
 
 describe("getPublicQueueSummary", () => {
-  function mockAdmin(result: { data: unknown; error: { message: string } | null }) {
-    const builder: Record<string, unknown> = {};
-    for (const m of ["in", "is", "limit"]) builder[m] = () => builder;
-    builder.select = (cols: string) => {
-      selectSpy(cols);
+  function mockAdmin(
+    tickets: { data: unknown; error: { message: string } | null },
+    users: { data: unknown; error: { message: string } | null } = { data: [], error: null },
+  ) {
+    const make = (result: typeof tickets, table: string) => {
+      const builder: Record<string, unknown> = {};
+      for (const m of ["in", "is", "limit", "eq"]) builder[m] = () => builder;
+      builder.select = (cols: string) => {
+        selectSpy(table, cols);
+        return builder;
+      };
+      builder.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) =>
+        Promise.resolve(result).then(ok, bad);
       return builder;
     };
-    builder.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) =>
-      Promise.resolve(result).then(ok, bad);
-    createAdminClientMock.mockReturnValue({ from: () => builder });
+    createAdminClientMock.mockReturnValue({
+      from: (table: string) => make(table === "users" ? users : tickets, table),
+    });
   }
 
-  it("hanya mengambil kolom non-pribadi dan tidak mengembalikan detail tiket", async () => {
-    mockAdmin({
-      data: [
-        { status: "diproses", prioritas: "P2", categories: { grup: "Network & VPN" } },
-        { status: "baru", prioritas: "P3", categories: [{ grup: "Software & Aplikasi" }] },
-      ],
-      error: null,
-    });
+  it("hanya mengambil kolom yang aman dan tidak mengembalikan id atau data pelapor", async () => {
+    selectSpy.mockClear();
+    mockAdmin(
+      {
+        data: [
+          { status: "diproses", nomor_tiket: "TKT-20261215-001", prioritas: "P2", it_id: "u-1", categories: { grup: "Network & VPN" } },
+          { status: "baru", nomor_tiket: "TKT-20261215-002", prioritas: "P3", it_id: null, categories: [{ grup: "Software & Aplikasi" }] },
+        ],
+        error: null,
+      },
+      {
+        data: [
+          { id: "u-1", nama: "Miko", peran: "it" },
+          { id: "u-2", nama: "Budi", peran: "it" },
+          { id: "u-9", nama: "Bos", peran: "admin" },
+        ],
+        error: null,
+      },
+    );
     const result = await getPublicQueueSummary();
 
-    const cols = selectSpy.mock.calls.at(-1)?.[0] as string;
-    expect(cols).toBe("status, prioritas, categories(grup)");
-    for (const sensitif of ["deskripsi", "pembuat", "nomor_tiket", "it_id", "site", "token", "kontak"]) {
-      expect(cols).not.toContain(sensitif);
+    const ticketCols = selectSpy.mock.calls.find((c) => c[0] === "tickets")?.[1] as string;
+    const userCols = selectSpy.mock.calls.find((c) => c[0] === "users")?.[1] as string;
+    expect(ticketCols).toBe("status, nomor_tiket, prioritas, it_id, categories(grup)");
+    expect(userCols).toBe("id, nama, peran");
+    for (const sensitif of ["deskripsi", "pembuat", "site", "token", "kontak", "id_karyawan", "nama"]) {
+      expect(ticketCols).not.toContain(sensitif);
     }
-    expect(Object.keys(result).sort()).toEqual(
-      ["diperbaruiPada", "jenisDikerjakan", "mendesak", "menungguGiliran", "menungguPihakLain", "sedangDikerjakan"],
-    );
-    expect(result.sedangDikerjakan).toBe(1);
+    expect(result.petugas).toEqual([
+      { nama: "Miko", tugas: [{ nomor: "TKT-20261215-001", status: "diproses" }], lainnya: 0 },
+      { nama: "Budi", tugas: [], lainnya: 0 },
+    ]);
+    const json = JSON.stringify(result);
+    expect(json).not.toContain("u-1");
+    expect(json).not.toContain("Bos");
     expect(result.menungguGiliran).toBe(1);
   });
 
   it("melempar error kalau query gagal (komponen menelannya)", async () => {
     mockAdmin({ data: null, error: { message: "boom" } });
     await expect(getPublicQueueSummary()).rejects.toThrow("ringkasan antrian");
+    mockAdmin({ data: [], error: null }, { data: null, error: { message: "boom" } });
+    await expect(getPublicQueueSummary()).rejects.toThrow("petugas IT");
   });
 });
 

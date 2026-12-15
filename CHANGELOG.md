@@ -4,11 +4,13 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
-## [2026-12-15] — Status tim IT selalu terlihat di halaman lapor
+## [2026-12-15] — Papan "siapa sedang mengerjakan apa" di halaman lapor
 
-- `ItQueueSummary`: selalu menampilkan kalimat status bertanda warna (hijau: tidak ada tiket dikerjakan, oranye: sedang mengerjakan) dan tiga angka, termasuk saat antrian kosong. Sebelumnya saat kosong hanya satu baris teks kecil yang mudah terlewat.
-- Popup "Coba atasi sendiri dulu" (`SelfHelpIntroDialog`) kini memuat kalimat status yang sama, karena popup ini menutupi kotak saat halaman pertama dibuka. Prop baru `queueStatus` di `PublicTicketForm`; kalau ringkasan gagal dimuat, baris ini disembunyikan.
-- `lib/antrian-publik.ts`: `queueHeadline`. Tes: 4 tes baru di `antrian-publik.test.ts`.
+- `ItQueueSummary`: angka ringkasan diganti daftar per petugas IT (role `it` selalu tampil, admin hanya kalau memegang tiket). Tiap petugas: "Task <nomor tiket>", detail disamarkan `****`, dan status (sedang dikerjakan / menunggu jawaban pelapor / dijadwalkan kunjungan / menunggu barang), maks. 5 per petugas. Petugas tanpa tiket tampil "Tidak ada tugas". Baris "Belum diambil petugas: N tiket" dan kalimat status di atasnya.
+- Data publik yang ditampilkan sesuai keputusan MIko 15 Des 2026: nama petugas IT + nomor tiket + status. Tidak ada nama/kontak/ID pelapor, isi laporan, kategori, site, token, atau id. Nomor tiket tidak bisa dipakai membuka detail tiket (halaman status memakai token).
+- `lib/papan-petugas.ts` (baru): `buildStaffBoard`. `lib/data/queue-summary.ts`: ambil `status, nomor_tiket, prioritas, it_id, categories(grup)` + `users(id, nama, peran)` untuk it/admin; id dipakai hanya di server.
+- Popup "Coba atasi sendiri dulu" memuat kalimat status tim IT, karena popup menutupi papan saat halaman dibuka. `lib/antrian-publik.ts`: `queueHeadline`.
+- Tes: `papan-petugas.test.ts` (4), `antrian-publik.test.ts` diperbarui (cek kolom sensitif dan id tidak keluar).
 
 ---
 
