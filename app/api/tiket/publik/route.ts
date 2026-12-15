@@ -11,6 +11,7 @@ import {
 import { getRateLimitSetting } from "@/lib/settings";
 import { prosesNotifikasiTiketBaru } from "@/lib/sleman";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
 const UUID_PATTERN =
@@ -416,7 +417,7 @@ export async function POST(request: Request) {
   let resolvedAnydeskId = anydeskId;
   let resolvedUvId = uvId;
   if (nomorAset && (!resolvedAnydeskId || !resolvedUvId)) {
-    const escapedAssetNo = nomorAset.replace(/[\\%_]/g, "\\$&");
+    const escapedAssetNo = escapeIlikePattern(nomorAset);
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")

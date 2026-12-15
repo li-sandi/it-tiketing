@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
+import { sanitizeSearchTerm } from "@/lib/ilike";
 import { createClient } from "@/lib/supabase/server";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-
-function sanitizeIlike(raw: string) {
-  return raw.replace(/[,%*()\\"_]/g, "").trim().slice(0, 80);
-}
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -20,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const q = sanitizeIlike(searchParams.get("q") ?? "");
+  const q = sanitizeSearchTerm(searchParams.get("q") ?? "");
   if (q.length < 2) {
     return NextResponse.json(
       { tickets: [], assets: [], wiki: [] },

@@ -10,6 +10,7 @@ import {
 } from "@/lib/in-app-notifications";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -17,10 +18,6 @@ const NO_STORE = { "Cache-Control": "no-store, private" };
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE });
-}
-
-function escapeIlikePattern(raw: string) {
-  return raw.replace(/[\\%_]/g, "\\$&");
 }
 
 async function rollbackReplyArtifacts(

@@ -3,12 +3,9 @@ import { getClientIp } from "@/lib/client-ip";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const PRIVATE_HEADERS = { "Cache-Control": "no-store, private" };
-
-function escapeIlikePattern(raw: string) {
-  return raw.replace(/[\\%_]/g, "\\$&");
-}
 
 export async function GET(request: Request) {
   const supabase = await createClient();

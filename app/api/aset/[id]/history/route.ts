@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,10 +9,6 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE });
-}
-
-function escapeIlikePattern(raw: string) {
-  return raw.replace(/[\\%_]/g, "\\$&");
 }
 
 export async function GET(

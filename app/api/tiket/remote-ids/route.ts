@@ -5,6 +5,7 @@ import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { sanitizeRemoteLookupResult } from "@/lib/remote-id-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     );
     return jsonError("Gagal mencari ID remote untuk aset.", 500);
   }
-  const escapedAssetNo = assetNumber.replace(/[\\%_]/g, "\\$&");
+  const escapedAssetNo = escapeIlikePattern(assetNumber);
   const { data: assetRecord } = await admin
     .from("assets")
     .select("nama_perangkat, ram_gb, anydesk_id, uv_id")

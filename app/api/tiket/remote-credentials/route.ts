@@ -8,6 +8,7 @@ import {
 } from "@/lib/in-app-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { escapeIlikePattern } from "@/lib/ilike";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
     return jsonError("Konfigurasi server tidak tersedia.", 500);
   }
   if (ticket.nomor_aset && (!resolvedAnydeskId || !resolvedUvId)) {
-    const escapedAssetNo = ticket.nomor_aset.replace(/[\\%_]/g, "\\$&");
+    const escapedAssetNo = escapeIlikePattern(ticket.nomor_aset);
     const { data: registeredAsset } = await admin
       .from("assets")
       .select("anydesk_id, uv_id")
