@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ImageDropzone from "@/components/ui/ImageDropzone";
 import MarkdownSteps from "@/components/ui/MarkdownSteps";
 import { useToast } from "@/components/ui/ToastProvider";
+import { formatAntriMulai, isMenungguJamKerja } from "@/lib/antrian-jam-kerja";
 import { saveRecentTicket } from "@/lib/recent-tickets";
 import { prioritasLabelAwam, type Prioritas } from "@/lib/prioritas";
 import { formatProcurementEstimate } from "@/lib/stok";
@@ -23,6 +24,7 @@ type TicketStatusData = {
   estimasi_pengadaan?: string | null;
   stock_kode?: string | null;
   kunjungan_pada?: string | null;
+  antri_mulai?: string | null;
   deskripsi: string;
   penanganan: string;
   dibuat_pada: string;
@@ -512,6 +514,18 @@ export default function PublicTicketStatus({
             </strong>
           </p>
         )}
+        {tiket.status === "baru" &&
+          tiket.antri_mulai &&
+          isMenungguJamKerja(tiket.antri_mulai) && (
+            <div className="sm:col-span-2 rounded-lg border border-sky-300 bg-sky-50 p-3.5 text-sm text-sky-950">
+              <p className="font-semibold">Dicek tim IT di jam kerja berikutnya</p>
+              <p className="mt-0.5 text-xs">
+                Laporan Anda butuh pengecekan perangkat langsung dan masuk di
+                luar jam kerja (08.00-17.00 WIB). Tim IT akan mulai menanganinya{" "}
+                <strong>{formatAntriMulai(tiket.antri_mulai)}</strong>.
+              </p>
+            </div>
+          )}
         {tiket.status === "menunggu_pengadaan" && (
           <div className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950">
             <p className="font-semibold">

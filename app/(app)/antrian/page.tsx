@@ -4,6 +4,7 @@ import AntrianLoading from "@/app/(app)/antrian/loading";
 import ItStatusToggle from "@/components/it/ItStatusToggle";
 import QueueRealtimeBanner from "@/components/tiket/QueueRealtimeBanner";
 import TicketBoardClient from "@/components/tiket/TicketBoardClient";
+import { isMenungguJamKerja } from "@/lib/antrian-jam-kerja";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,7 +26,7 @@ async function AntrianContent() {
   }
 
   const ticketFields =
-    "id, nomor_tiket, deskripsi, prioritas, aging_level, status, dibuat_pada, sla_respon_batas, sla_resolusi_batas, sla_paused_at, it_id, categories(nama), sites(nama)";
+    "id, nomor_tiket, deskripsi, prioritas, aging_level, status, dibuat_pada, sla_respon_batas, sla_resolusi_batas, sla_paused_at, it_id, antri_mulai, categories(nama), sites(nama)";
   let queueQuery = supabase
     .from("tickets")
     .select(ticketFields)
@@ -73,6 +74,16 @@ async function AntrianContent() {
       : Promise.resolve({ data: null }),
   ]);
 
+  // Tiket cek hardware yang masuk di luar jam kerja baru masuk antrian pada
+  // jam kerja berikutnya (lihat migrasi 0039).
+  const now = new Date();
+  const readyQueue = (queue ?? []).filter(
+    (ticket) => !isMenungguJamKerja(ticket.antri_mulai, now),
+  );
+  const deferredQueue = (queue ?? []).filter((ticket) =>
+    isMenungguJamKerja(ticket.antri_mulai, now),
+  );
+
   function toBoardRows(rows: NonNullable<typeof queue>) {
     return rows.map((ticket) => ({
       id: ticket.id,
@@ -101,7 +112,7 @@ async function AntrianContent() {
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-[var(--foreground)]">
-          Antrian Baru ({queue?.length ?? 0})
+          Antrian Baru ({readyQueue.length})
         </h2>
         {queueError ? (
           <p role="alert" className="text-sm text-red-700">
@@ -109,7 +120,7 @@ async function AntrianContent() {
           </p>
         ) : (
           <TicketBoardClient
-            tickets={toBoardRows(queue ?? [])}
+            tickets={toBoardRows(readyQueue)}
             emptyMessage="Tidak ada tiket baru di antrian."
             showSite
             showDescription
@@ -117,6 +128,26 @@ async function AntrianContent() {
           />
         )}
       </section>
+
+      {!queueError && deferredQueue.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--foreground)]">
+              Masuk Antrian Hari Kerja Berikutnya ({deferredQueue.length})
+            </h2>
+            <p className="text-sm text-[var(--secondary)]">
+              Tiket cek hardware yang masuk di luar jam kerja (08.00-17.00
+              WIB). Otomatis pindah ke Antrian Baru saat jam kerja dimulai.
+            </p>
+          </div>
+          <TicketBoardClient
+            tickets={toBoardRows(deferredQueue)}
+            emptyMessage="Tidak ada tiket yang menunggu jam kerja."
+            showSite
+            showDescription
+          />
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-[var(--foreground)]">
