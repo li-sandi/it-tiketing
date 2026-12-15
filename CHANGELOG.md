@@ -4,6 +4,16 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Papan "siapa sedang mengerjakan apa" di halaman lapor
+
+- `ItQueueSummary`: angka ringkasan diganti daftar per petugas IT (role `it` selalu tampil, admin hanya kalau memegang tiket). Tiap petugas: "Task <nomor tiket>", detail disamarkan `****`, dan status (sedang dikerjakan / menunggu jawaban pelapor / dijadwalkan kunjungan / menunggu barang), maks. 5 per petugas. Petugas tanpa tiket tampil "Tidak ada tugas". Baris "Belum diambil petugas: N tiket" dan kalimat status di atasnya.
+- Data publik yang ditampilkan sesuai keputusan MIko 15 Des 2026: nama petugas IT + nomor tiket + status. Tidak ada nama/kontak/ID pelapor, isi laporan, kategori, site, token, atau id. Nomor tiket tidak bisa dipakai membuka detail tiket (halaman status memakai token).
+- `lib/papan-petugas.ts` (baru): `buildStaffBoard`. `lib/data/queue-summary.ts`: ambil `status, nomor_tiket, prioritas, it_id, categories(grup)` + `users(id, nama, peran)` untuk it/admin; id dipakai hanya di server.
+- Popup "Coba atasi sendiri dulu" memuat kalimat status tim IT, karena popup menutupi papan saat halaman dibuka. `lib/antrian-publik.ts`: `queueHeadline`.
+- Tes: `papan-petugas.test.ts` (4), `antrian-publik.test.ts` diperbarui (cek kolom sensitif dan id tidak keluar).
+
+---
+
 ## [2026-12-15] — Antrian tiket di luar jam kerja
 
 - `supabase/migrations/0039_antrian_luar_jam_kerja.sql`: kolom `tickets.antri_mulai`, fungsi `mulai_jam_kerja_berikutnya_wib()`, dan trigger `trg_tunda_antrian_luar_jam_kerja`. Tiket yang butuh cek hardware (kategori wajib nomor aset, dan kategorinya tidak bisa remote atau pelapor memilih onsite) yang masuk di luar 08.00–17.00 WIB, akhir pekan, atau hari libur ditahan sampai jam kerja berikutnya. Batas SLA respon/resolusi dihitung dari waktu itu. Tiket remote/internet tidak berubah. `settings.working_hours` mendapat `jam_mulai`/`jam_selesai` (default 08:00/17:00).

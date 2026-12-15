@@ -38,10 +38,12 @@ export default function PublicTicketForm({
   categories,
   sites,
   stocks = [],
+  queueStatus = null,
 }: {
   categories: CategoryOption[];
   sites: Site[];
   stocks?: InventoryStockItem[];
+  queueStatus?: string | null;
 }) {
   const router = useRouter();
   const singleSite = sites.length === 1 ? sites[0] : null;
@@ -610,7 +612,11 @@ export default function PublicTicketForm({
         {loading ? "Mengirim tiket..." : "Kirim Tiket"}
       </button>
 
-      <SelfHelpIntroDialog open={introOpen} onClose={closeIntro} />
+      <SelfHelpIntroDialog
+        open={introOpen}
+        onClose={closeIntro}
+        queueStatus={queueStatus}
+      />
       <SelfHelpConfirmDialog
         open={confirmOpen}
         onCancel={cancelConfirm}
