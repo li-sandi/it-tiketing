@@ -41,6 +41,7 @@ import {
   startE2eServer,
   type CreatedPublicTicket,
   type E2eServerHandle,
+  pickCategory,
 } from "./helpers/paket";
 
 const ANY_CREDS = resolveRoleCredentials("any");
@@ -189,7 +190,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const hasDropzone = await browser.evalJs<boolean>(
@@ -208,7 +209,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const dispatched = await dispatchSyntheticFileDrop(
@@ -232,7 +233,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const pasted = await dispatchSyntheticPaste(
@@ -256,7 +257,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const dropped = await dispatchSyntheticFileDrop(
@@ -303,22 +304,10 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           `Boolean(document.querySelector('[data-image-dropzone="true"], [data-testid="image-dropzone"]'))`,
         );
         if (!hasDropzoneInitially) {
-          const photoCatId = await browser.evalJs<string>(
-            `(() => {
-              const sel = document.querySelector('#category, main select[id*="category" i], main select');
-              if (!(sel instanceof HTMLSelectElement)) return "";
-              const opts = Array.from(sel.options).filter((o) => o.value);
-              const match = opts.find((o) => /error aplikasi kerja|masalah vpn|foto/i.test(o.textContent ?? "")) ?? opts[0];
-              return match ? match.value : "";
-            })()`,
-          );
-          if (photoCatId) {
-            await browser.selectOption(
-              '#category, main select[id*="category" i], main select',
-              photoCatId,
-            );
-            await new Promise((r) => setTimeout(r, 150));
-          }
+          const photoCatId = await pickCategory(browser, {
+            match: /error aplikasi kerja|masalah vpn|foto/i,
+          });
+          if (!photoCatId) await pickCategory(browser, { match: /./ });
         }
         const hasDropzone = await browser.evalJs<boolean>(
           `Boolean(document.querySelector('main input[type="file"]')) && /seret|tarik|paste|ctrl\+v|tempel/i.test(document.body.innerText)`,
@@ -2484,7 +2473,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       assertNoBrowserErrors(browser);
     });
 
-    it("F16.4 / renders Tiket Terakhir dari Perangkat Ini from localStorage recent entries", async () => {
+    it("F16.4 / renders Tiket yang pernah dikirim dari HP/komputer ini from localStorage recent entries", async () => {
       await browser.goto(`${server.baseUrl}/`);
       try {
         await browser.evalJs(
@@ -2500,7 +2489,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           })()`,
         );
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         const hasLink = await browser.evalJs<boolean>(
           `Boolean(document.querySelector('a[href="/status/${NONEXISTENT_UUID}"]'))`,
         );
@@ -2512,7 +2501,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       }
     });
 
-    it("F16.5 deleting/clearing entry in Tiket Terakhir dari Perangkat Ini removes it from DOM and localStorage", async () => {
+    it("F16.5 deleting/clearing entry in Tiket yang pernah dikirim dari HP/komputer ini removes it from DOM and localStorage", async () => {
       await browser.goto(`${server.baseUrl}/`);
       try {
         await browser.evalJs(
@@ -2528,7 +2517,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
           })()`,
         );
         await browser.goto(`${server.baseUrl}/`);
-        await browser.waitForText("Tiket Terakhir dari Perangkat Ini");
+        await browser.waitForText("Tiket yang pernah dikirim dari HP/komputer ini");
         const deleted = await browser.evalJs<boolean>(
           `(() => {
             const btns = Array.from(document.querySelectorAll("main button"));
@@ -2744,7 +2733,7 @@ describe("Paket Tier 1: Requirement-Driven Feature Coverage (F1–F24, 120 Cases
       await browser.waitForSelector("main form");
       const meta = await extractLaporMeta(server.baseUrl);
       if (meta?.photoCategoryId) {
-        await browser.selectOption("#public-category", meta.photoCategoryId);
+        await pickCategory(browser, { id: meta.photoCategoryId });
         await new Promise((r) => setTimeout(r, 150));
       }
       const hasInput = await browser.evalJs<boolean>(

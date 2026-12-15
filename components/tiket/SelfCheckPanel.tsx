@@ -112,7 +112,8 @@ export default function SelfCheckPanel({
             <li key={article.id} className="rounded-lg border bg-[var(--surface)] p-3">
               <p className="font-semibold text-[var(--foreground)]">{article.judul}</p>
               <p className="mt-1 text-xs whitespace-pre-wrap text-[var(--secondary)]">
-                {article.solusi}
+                {/* Sebagian artikel wiki tersimpan dengan "\\n" literal; tampilkan sebagai baris baru. */}
+                {article.solusi.replace(/\\n/g, "\n")}
               </p>
             </li>
           ))}

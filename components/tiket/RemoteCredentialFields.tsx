@@ -16,7 +16,9 @@ export default function RemoteCredentialFields({
   onUvPasswordChange,
   onRemoteFileChange,
   onAssetDetected,
+  hidden = false,
 }: {
+  hidden?: boolean;
   assetNumber: string;
   anydeskId: string;
   anydeskPassword: string;
@@ -114,15 +116,28 @@ export default function RemoteCredentialFields({
   ]);
 
   return (
-    <fieldset className="space-y-3 rounded-xl border bg-[var(--surface-muted)] p-4">
+    // Tetap dirender walau disembunyikan: pencarian aset (ID remote dan
+    // peringatan RAM) harus tetap jalan saat pelapor memilih onsite.
+    <fieldset
+      hidden={hidden}
+      className="space-y-3 rounded-xl border bg-[var(--surface-muted)] p-4"
+    >
       <legend className="px-1 text-sm font-semibold text-[var(--foreground)]">
-        Akses Remote (AnyDesk &amp; UltraViewer)
+        Data untuk dibantu jarak jauh (AnyDesk / UltraViewer)
       </legend>
-      <p className="text-xs text-[var(--secondary)]">
-        ID bersifat statis dan akan disimpan per aset untuk pengisian otomatis.
-        Password yang berubah-ubah dienkripsi sementara hingga tiket selesai,
-        atau Anda bisa melampirkan foto/screenshot layar AnyDesk/UltraViewer.
-      </p>
+      <div className="space-y-1.5 text-xs text-[var(--secondary)]">
+        <p>
+          <strong className="text-[var(--foreground)]">Cara paling mudah:</strong>{" "}
+          buka aplikasi AnyDesk atau UltraViewer di laptop Anda, lalu foto atau
+          screenshot layarnya dan unggah di kotak paling bawah. Tidak perlu
+          mengetik apa pun.
+        </p>
+        <p>
+          Atau ketik angka ID dan password yang tampil di layar aplikasi itu.
+          Cukup salah satu aplikasi. Password hanya dipakai tim IT untuk tiket
+          ini, disimpan terkunci, dan otomatis dihapus saat tiket selesai.
+        </p>
+      </div>
       {lookupMessage && assetNumber.trim().length >= 4 && (
         <p role="status" className="text-xs font-medium text-blue-700">
           {lookupMessage}
@@ -132,7 +147,7 @@ export default function RemoteCredentialFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="remote-anydesk-id" className="mb-1 block text-xs font-medium text-[var(--foreground)]">
-            ID AnyDesk (statis)
+            ID AnyDesk
           </label>
           <input
             id="remote-anydesk-id"
@@ -175,7 +190,7 @@ export default function RemoteCredentialFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="remote-uv-id" className="mb-1 block text-xs font-medium text-[var(--foreground)]">
-            ID UltraViewer / UV (statis)
+            ID UltraViewer
           </label>
           <input
             id="remote-uv-id"
@@ -215,8 +230,8 @@ export default function RemoteCredentialFields({
       <div>
         <ImageDropzone
           id="remote-photo"
-          label="Foto / Screenshot AnyDesk atau UltraViewer (opsional, maks 5 MB)"
-          helperText="Klik, seret file, atau tempel screenshot (Ctrl+V). Otomatis terhapus saat tiket selesai."
+          label="Foto / screenshot layar AnyDesk atau UltraViewer (opsional, maks 5 MB)"
+          helperText="Ketuk untuk memilih foto. Di komputer bisa juga seret file atau tempel screenshot (Ctrl+V). Otomatis terhapus saat tiket selesai."
           files={remoteFile ? [remoteFile] : []}
           onChange={(nextFiles) => onRemoteFileChange(nextFiles[0] ?? null)}
           maxFiles={1}

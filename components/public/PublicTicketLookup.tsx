@@ -79,7 +79,7 @@ export default function PublicTicketLookup() {
     const token = extractTicketTrackingToken(query);
     if (!token) {
       setError(
-        "Masukkan token pelacakan atau tempel tautan /status/[token] yang valid.",
+        "Tautan belum benar. Tempel tautan lengkap yang Anda simpan saat mengirim tiket.",
       );
       return;
     }
@@ -93,31 +93,32 @@ export default function PublicTicketLookup() {
     >
       <div>
         <h2 className="text-sm font-semibold text-[var(--foreground)]">
-          Cek Status Tiket Publik
+          Cek Status Tiket
         </h2>
         <p className="mt-0.5 text-xs text-[var(--muted)]">
-          Masukkan kode token atau tempel tautan pelacakan yang Anda terima saat
-          membuat tiket.
+          Tempel tautan yang Anda simpan saat mengirim tiket.
+          {recentTickets.length > 0 &&
+            " Atau pilih dari daftar tiket Anda di bawah."}
         </p>
       </div>
 
       <form onSubmit={handleLookup} className="flex flex-wrap gap-2">
         <label htmlFor="public-ticket-token" className="sr-only">
-          Token atau tautan status tiket
+          Tautan status tiket
         </label>
         <input
           id="public-ticket-token"
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tempel token atau tautan /status/"
+          placeholder="Tempel tautan tiket di sini"
           className="min-w-52 flex-1 rounded-lg border px-3 py-2 text-sm"
         />
         <button
           type="submit"
           className="min-h-10 rounded-lg bg-[#1d4ed8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e40af]"
         >
-          Lacak Tiket
+          Cek Status
         </button>
       </form>
 
@@ -131,7 +132,7 @@ export default function PublicTicketLookup() {
         <div className="space-y-2 border-t pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[var(--secondary)]">
-              Tiket Terakhir dari Perangkat Ini
+              Tiket yang pernah dikirim dari HP/komputer ini
             </p>
             <button
               type="button"

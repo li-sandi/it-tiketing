@@ -57,7 +57,7 @@ export default function LoginPage() {
               Masuk ke IT Service Desk
             </h1>
             <p className="text-sm text-[var(--muted)]">
-              Gunakan akun karyawan, staf IT, GA, atau Administrator yang terdaftar.
+              Untuk karyawan yang sudah dibuatkan akun oleh tim IT.
             </p>
           </div>
 
@@ -202,9 +202,9 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 border-t pt-4 text-center text-xs text-[var(--muted)]">
-            Belum memiliki akun atau ingin melapor cepat?{" "}
+            Tidak punya akun? Anda tetap bisa{" "}
             <Link href="/lapor" className="font-medium text-blue-700 hover:underline">
-              Buat tiket publik
+              melapor tanpa akun
             </Link>
           </div>
         </div>

@@ -42,7 +42,7 @@ describe("Tier 4: Real-World Headless Browser Scenarios (CDP)", () => {
     );
 
     const bodyText = await browser.evalJs<string>("document.body.innerText");
-    expect(bodyText).toContain("Target SLA Penanganan");
+    expect(bodyText).toContain("Perkiraan Waktu Penanganan");
     expect(bodyText).toContain("P0");
     expect(bodyText).toContain("P1");
     expect(bodyText).toContain("P2");

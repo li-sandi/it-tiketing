@@ -4,6 +4,34 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 
 ---
 
+## 15 Desember 2026: Halaman lapor dan status tiket dibuat lebih mudah untuk karyawan awam
+
+**Status:** belum aktif. Menunggu pemeriksaan dan izin gabung (PR terbuka).
+
+- **Apa yang berubah:**
+  - **Pilih masalah dua langkah.** Pertama pilih kelompok dengan tombol besar berbahasa sehari-hari ("Internet, Jaringan & VPN", "Perangkat & Aksesoris", "Laptop Lemot & Setup Laptop", "Aplikasi & Windows"). Setelah dibuka, baru muncul daftar masalahnya. Kode P0–P3 tidak ditampilkan lagi ke pelapor.
+  - **Remote diutamakan.** Kalau masalahnya bisa dibantu dari jarak jauh, pilihan "Dibantu dari jarak jauh (disarankan)" langsung terpilih. Kotak AnyDesk/UltraViewer diberi petunjuk sederhana: cukup foto layar aplikasinya. Kotak itu disembunyikan kalau pelapor memilih "Teknisi datang ke meja", dan password remote tidak ikut terkirim.
+  - **Pesan "Tiket berhasil dikirim".** Setelah melapor, muncul kotak hijau berisi nomor tiket dan tombol **Salin tautan** (plus **Bagikan ke DingTalk / aplikasi lain** di HP yang mendukung), dengan pengingat untuk menyimpan tautan.
+  - **Isian kontak jujur.** Sekarang tertulis "Nama DingTalk, No. HP, atau email" supaya tim IT bisa menghubungi. Tulisan lama menjanjikan notifikasi ke nomor HP, padahal sistem tidak pernah mengirimnya.
+  - **Bahasa awam.** "SLA/Respon/Resolusi" diganti "Ditanggapi / Target selesai". "Onsite/Remote" diganti "Teknisi datang ke meja / Dibantu dari jarak jauh". Ada contoh isian untuk cerita masalah, petunjuk nomor aset, dan "Poin kesulitan" (angka internal IT) tidak ditampilkan lagi ke pelapor.
+  - **Pesan salah muncul di isian yang kurang.** Contohnya "Pilih dulu jenis masalahnya" muncul tepat di bawah pilihan masalah, dan halaman langsung bergulir ke sana. Kalau formulir gagal dimuat, pelapor melihat langkah jelas, bukan pesan teknis.
+  - **Menu atas di HP** sekarang satu baris pendek: Lapor, Status, Panduan, Masuk. Tombol "Masuk Staf" diganti "Masuk", karena karyawan biasa juga bisa punya akun.
+  - **Rating** di halaman status tidak lagi terpilih 5 bintang dari awal. Pelapor harus memilih sendiri, dan tombolnya bertuliskan "Sudah beres, tutup tiket".
+  - Langkah solusi di Cek Mandiri yang tampil dengan tulisan "\n" sekarang dipecah jadi baris biasa.
+- **Kenapa:** hasil audit kemudahan pakai. Karyawan yang tidak terbiasa teknologi bingung dengan istilah IT, daftar masalah yang panjang, dan isian password AnyDesk yang selalu muncul. Mereka juga tidak tahu tiketnya sudah terkirim atau belum.
+- **Dampak untuk kantor:** melapor lebih cepat dan tidak menakutkan. Tiket lebih jarang "hilang" karena pelapor diingatkan menyimpan tautan. Tim IT lebih sering mendapat data remote yang dibutuhkan.
+- **Bukti:**
+  - 149 pengujian otomatis lolos, di zona waktu Asia/Jakarta dan UTC.
+  - Pengecekan tipe dan `next build` berhasil.
+  - Uji kirim tiket sungguhan dilakukan di database **lokal**, bukan database kantor.
+  - Screenshot HP dan desktop sebelum dan sesudah ada di folder `docs/laporan-perubahan/bukti/2026-12-15-ramah-awam/`.
+- **Belum dikerjakan / langkah berikutnya:**
+  - Notifikasi lewat DingTalk belum ada. Sekarang kabar otomatis hanya lewat email. Ini dicatat sebagai usulan di TRACKER (F3) dan perlu keputusan cara kirimnya.
+  - Petunjuk lokasi stiker nomor aset masih umum, menunggu info dari tim IT.
+  - Halaman setelah login (Buat Tiket untuk user berakun) memakai komponen yang sama, tetapi tampilannya belum dicek dengan akun uji.
+
+---
+
 ## 15 Desember 2026: Admin bisa mengganti kata sandi pengguna
 
 **Status:** sudah aktif di server utama.
