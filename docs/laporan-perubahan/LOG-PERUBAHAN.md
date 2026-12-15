@@ -28,7 +28,7 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
   - Setelah dipasang, halaman beranda, lapor, panduan, dan login di server utama sudah memakai tampilan baru. Pilihan masalah dua langkah juga tampil dengan data asli.
 - **Belum dikerjakan / langkah berikutnya:**
   - Notifikasi lewat DingTalk belum ada. Sekarang kabar otomatis hanya lewat email. Ini dicatat sebagai usulan di TRACKER (F3) dan perlu keputusan cara kirimnya.
-  - Petunjuk lokasi stiker nomor aset masih umum, menunggu info dari tim IT.
+  - Petunjuk nomor aset sekarang menyebut lokasi stikernya: di bagian depan laptop (info dari Miko, 15 Desember 2026).
   - Halaman setelah login (Buat Tiket untuk user berakun) memakai komponen yang sama, tetapi tampilannya belum dicek dengan akun uji.
 
 ---
@@ -116,6 +116,5 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 | Mode gangguan massal (banyak laporan untuk satu masalah digabung jadi satu tiket induk) | Belum mulai | - |
 | Prioritas tiket dari pengguna login dihitung di server | Belum mulai | - |
 | Kabar perkembangan tiket lewat DingTalk | Usulan, belum dibangun | Keputusan cara kirim (bot grup atau API perusahaan) dan cek biaya |
-| Petunjuk lokasi stiker nomor aset di form lapor | Masih umum | Info dari tim IT: stiker biasanya ditempel di mana |
 
 Catatan: pengingat SLA otomatis selama ini ternyata tidak berjalan. Ini prioritas berikutnya.

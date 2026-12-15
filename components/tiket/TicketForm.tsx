@@ -501,8 +501,8 @@ export default function TicketForm({
             className="w-full rounded border px-3 py-2"
           />
           <p className="mt-1 text-xs text-[var(--muted)]">
-            Kode yang tertulis di stiker aset pada perangkat Anda. Kalau tidak
-            menemukan stikernya, tanyakan ke tim IT.
+            Lihat stiker nomor aset di bagian depan laptop Anda, lalu ketik kodenya.
+            Kalau stikernya tidak ada, tanyakan ke tim IT.
           </p>
         </div>
       )}
