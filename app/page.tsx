@@ -1,6 +1,7 @@
 import Link from "next/link";
 import PublicHeader from "@/components/layout/PublicHeader";
 import PublicTicketLookup from "@/components/public/PublicTicketLookup";
+import StatusLayananBadge from "@/components/public/StatusLayananBadge";
 
 const SLA_ROWS = [
   { level: "Darurat", contoh: "Internet kantor mati", respon: "5 menit", resolusi: "30 menit", tone: "bg-red-700 text-white" },
@@ -17,10 +18,7 @@ export default function Home() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
         <div className="grid w-full items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <section className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-md border bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--secondary)]">
-              <span aria-hidden="true" className="size-2 rounded-full bg-emerald-600" />
-              Portal Layanan Aktif: Debito Jogja
-            </div>
+            <StatusLayananBadge />
 
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)] sm:text-4xl">
@@ -67,6 +65,8 @@ export default function Home() {
                 </p>
                 <p className="text-xs text-[var(--muted)]">
                   Masalah darurat (misalnya internet kantor mati) ditangani paling dulu.
+                  Di luar jam ini, termasuk Sabtu, masalah urgent yang bisa ditangani
+                  lewat remote tetap dilayani.
                 </p>
               </div>
               <div>
