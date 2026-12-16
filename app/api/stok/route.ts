@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 const ALLOWED_ROLES = new Set(["ga", "it", "admin"]);
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
@@ -32,7 +33,7 @@ export async function GET() {
     .order("nama");
 
   if (stocksError) {
-    return jsonError(`Gagal memuat stok sparepart: ${stocksError.message}`, 500);
+    return jsonError(pesanErrorAman(stocksError, "Gagal memuat stok sparepart."), 500);
   }
 
   let movements: Array<Record<string, unknown>> = [];
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    return jsonError(`Gagal menyimpan item stok: ${error.message}`, 500);
+    return jsonError(pesanErrorAman(error, "Gagal menyimpan item stok."), 500);
   }
 
   revalidateTag("stocks", { expire: 0 });

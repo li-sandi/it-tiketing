@@ -4,6 +4,20 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Keamanan sedang dan operasional (audit 8 Des)
+
+- `lib/pesan-error.ts` (baru): detail error database tidak lagi dikirim ke browser (20 tempat di API dan aksi tiket). Pesan dari fungsi database sendiri (`RAISE EXCEPTION`, kode P0001) tetap ditampilkan karena memang ditulis untuk pengguna.
+- `lib/kuota-lampiran.ts` (baru): maks. 15 lampiran per tiket di `/api/tiket/lampiran`, komentar, dan balasan publik (gagal tertutup).
+- `lib/push-endpoint.ts` (baru): web push hanya ke layanan push resmi (FCM, Mozilla, Apple, Windows), saat berlangganan dan saat mengirim.
+- `remote-reveal`: audit "kredensial dilihat" dicatat **sebelum** kredensial dibuka; gagal mencatat = kredensial tidak ditampilkan.
+- Hapus dan import CSV aset dicatat di `admin_audit_logs` (import menyimpan data lama yang ditimpa).
+- `lib/retensi.ts` (baru), dijalankan cron auto-close: notifikasi dibaca > 90 hari dan semua > 180 hari dihapus, log pengiriman > 180 hari dihapus, password remote kedaluwarsa dikosongkan. Tiket, riwayat, komentar, dan audit admin tidak disentuh.
+- `scripts/backup-db.sh` / `restore-db.sh`: backup data `public` + akun login terpisah, cek keutuhan + SHA-256. Restore mengosongkan lalu mengisi ulang dalam satu transaksi. `docs/BACKUP.md` (baru). Diuji di Supabase lokal.
+- `docker-compose.onprem.yml`: `POSTGRES_PASSWORD` wajib diisi (tidak ada lagi password bawaan).
+- Tes: `push-endpoint.test.ts` (2).
+
+---
+
 ## [2026-12-15] — Alur tiket yang putus: approval, batal, buka ulang, serah-terima, alarm stok (audit 8 Des)
 
 - `app/api/tiket/[id]/approval`: keputusan "ditolak" menutup tiket (status `ditutup`), mencatat event status, dan menulis komentar publik berisi alasan. Tiket tidak lagi menunggu selamanya.

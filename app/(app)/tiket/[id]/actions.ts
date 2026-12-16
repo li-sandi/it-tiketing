@@ -10,6 +10,7 @@ import {
 import { notifTiketSelesai } from "@/lib/notifikasi";
 import { purgeRemoteScreenshots } from "@/lib/remote-cleanup";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 type ActionResult = {
   error?: string;
@@ -39,7 +40,7 @@ async function getActionContext(): Promise<ActionContext> {
     .maybeSingle();
 
   if (profileError) {
-    return { error: `Gagal memeriksa peran akun: ${profileError.message}` };
+    return { error: pesanErrorAman(profileError, "Gagal memeriksa peran akun.") };
   }
   if (profile?.peran !== "it" && profile?.peran !== "admin") {
     return { error: "Aksi ini hanya tersedia untuk IT atau admin." };
@@ -78,7 +79,7 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
     .eq("id", ticketId)
     .maybeSingle();
 
-  if (readError) return { error: `Gagal membaca tiket: ${readError.message}` };
+  if (readError) return { error: pesanErrorAman(readError, "Gagal membaca tiket.") };
   if (!ticket) return { error: "Tiket tidak ditemukan." };
   if (
     !(ticket.status === "baru" || ticket.status === "menunggu_pengadaan") ||
@@ -120,7 +121,7 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
     .maybeSingle();
 
   if (updateError) {
-    return { error: `Gagal mengambil tiket: ${updateError.message}` };
+    return { error: pesanErrorAman(updateError, "Gagal mengambil tiket.") };
   }
   if (!updated) {
     return { error: "Tiket baru saja diambil orang lain. Muat ulang halaman." };
@@ -190,7 +191,7 @@ export async function changeTicketStatus(
     .eq("id", ticketId)
     .maybeSingle();
 
-  if (readError) return { error: `Gagal membaca tiket: ${readError.message}` };
+  if (readError) return { error: pesanErrorAman(readError, "Gagal membaca tiket.") };
   if (!ticket) return { error: "Tiket tidak ditemukan." };
 
   const currentStatus = ticket.status as TicketStatus;
@@ -266,7 +267,7 @@ export async function changeTicketStatus(
     .maybeSingle();
 
   if (updateError) {
-    return { error: `Gagal mengubah status: ${updateError.message}` };
+    return { error: pesanErrorAman(updateError, "Gagal mengubah status.") };
   }
   if (!updated) {
     return { error: "Tiket berubah di sesi lain. Muat ulang halaman." };
@@ -407,7 +408,7 @@ export async function tutupTiketOlehUser(
     .eq("id", ticketId)
     .maybeSingle();
 
-  if (readError) return { error: `Gagal membaca tiket: ${readError.message}` };
+  if (readError) return { error: pesanErrorAman(readError, "Gagal membaca tiket.") };
   if (!ticket) return { error: "Tiket tidak ditemukan." };
   if (ticket.pembuat_id !== user.id) {
     return { error: "Hanya pembuat tiket yang bisa menutup." };
@@ -421,7 +422,7 @@ export async function tutupTiketOlehUser(
     p_rating: rating,
   });
 
-  if (closeError) return { error: `Gagal menutup tiket: ${closeError.message}` };
+  if (closeError) return { error: pesanErrorAman(closeError, "Gagal menutup tiket.") };
 
   revalidatePath(`/tiket/${ticketId}`);
   revalidatePath("/tiket");
