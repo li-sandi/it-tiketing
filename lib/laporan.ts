@@ -28,7 +28,7 @@ export async function loadReportData(params: {
     admin
       .from("tickets")
       .select(
-        "id, nomor_tiket, prioritas, status, it_id, category_id, poin_kesulitan, rating, dibuat_pada, diproses_pada, selesai_pada, sla_respon_batas, sla_resolusi_batas",
+        "id, nomor_tiket, prioritas, status, it_id, category_id, poin_kesulitan, rating, dibuat_pada, diproses_pada, selesai_pada, sla_respon_batas, sla_resolusi_batas, sla_resolusi_batas_awal, sla_total_paused_seconds",
       )
       .gte("dibuat_pada", range.start.toISOString())
       .lt("dibuat_pada", range.end.toISOString())
@@ -36,7 +36,7 @@ export async function loadReportData(params: {
     admin
       .from("tickets")
       .select(
-        "id, nomor_tiket, prioritas, status, it_id, category_id, poin_kesulitan, rating, dibuat_pada, diproses_pada, selesai_pada, sla_respon_batas, sla_resolusi_batas",
+        "id, nomor_tiket, prioritas, status, it_id, category_id, poin_kesulitan, rating, dibuat_pada, diproses_pada, selesai_pada, sla_respon_batas, sla_resolusi_batas, sla_resolusi_batas_awal, sla_total_paused_seconds",
       )
       .gte("dibuat_pada", prevRange.start.toISOString())
       .lt("dibuat_pada", prevRange.end.toISOString()),

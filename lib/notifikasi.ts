@@ -54,6 +54,7 @@ async function sendOnce(
   notificationType: NotificationType,
   recipient: Recipient,
   message: string,
+  levelKey = "",
 ): Promise<"sent" | "skipped" | string> {
   const admin = createAdminClient();
   const { data: claimed, error: claimError } = await admin.rpc(
@@ -62,6 +63,7 @@ async function sendOnce(
       p_ticket_id: ticketId,
       p_notification_type: notificationType,
       p_recipient_chat_id: recipient.telegram_id,
+      p_level_key: levelKey,
     },
   );
   if (claimError) return `Gagal mengunci notifikasi: ${claimError.message}`;
@@ -74,6 +76,7 @@ async function sendOnce(
       p_ticket_id: ticketId,
       p_notification_type: notificationType,
       p_recipient_chat_id: recipient.telegram_id,
+      p_level_key: levelKey,
       p_sent: false,
       p_error: errorMessage,
     });
@@ -91,6 +94,7 @@ async function sendOnce(
         p_ticket_id: ticketId,
         p_notification_type: notificationType,
         p_recipient_chat_id: recipient.telegram_id,
+      p_level_key: levelKey,
         p_sent: false,
         p_error: messageText,
       },
@@ -106,6 +110,7 @@ async function sendOnce(
       p_ticket_id: ticketId,
       p_notification_type: notificationType,
       p_recipient_chat_id: recipient.telegram_id,
+      p_level_key: levelKey,
       p_sent: true,
     },
   );
@@ -120,11 +125,12 @@ async function deliver(
   notificationType: NotificationType,
   recipients: Recipient[],
   message: string,
+  levelKey = "",
 ): Promise<DeliveryResult> {
   const result: DeliveryResult = { sent: 0, skipped: 0, failures: [] };
   const outcomes = await Promise.allSettled(
     recipients.map((recipient) =>
-      sendOnce(ticketId, notificationType, recipient, message),
+      sendOnce(ticketId, notificationType, recipient, message, levelKey),
     ),
   );
   outcomes.forEach((entry, index) => {
@@ -395,8 +401,9 @@ export async function notifyTicketRecipients(
   notificationType: NotificationType,
   recipients: Recipient[],
   message: string,
+  levelKey = "",
 ) {
-  const result = await deliver(ticketId, notificationType, recipients, message);
+  const result = await deliver(ticketId, notificationType, recipients, message, levelKey);
   const failures = formatFailures(result);
   if (failures) {
     throw new Error(`Notifikasi ${notificationType} gagal: ${failures}`);
@@ -429,7 +436,8 @@ ${compactDescription(data.ticket.deskripsi)}
 
 ${buildTicketLink(ticketId, "Ambil tiket →")}`;
 
-  return deliver(ticketId, "sla_aging", staffRecipients(allIts), message);
+  // Satu pengingat per kenaikan level, bukan sekali seumur tiket.
+  return deliver(ticketId, "sla_aging", staffRecipients(allIts), message, newPriority);
 }
 
 export async function notifTiketSelesai(ticketId: string) {

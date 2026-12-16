@@ -4,16 +4,7 @@ import { loadReportData } from "@/lib/laporan";
 import { getWeeklyReportSetting } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, kirimPesan } from "@/lib/telegram";
-
-function currentIsoWeekKey(date = new Date()): string {
-  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
-  const yearStart = new Date(Date.UTC(wib.getUTCFullYear(), 0, 1));
-  const diffDays = Math.floor(
-    (wib.getTime() - yearStart.getTime()) / (24 * 60 * 60 * 1000),
-  );
-  const week = Math.ceil((diffDays + yearStart.getUTCDay() + 1) / 7);
-  return `${wib.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
+import { currentIsoWeekKey, tahunKuartalWib } from "@/lib/minggu-laporan";
 
 export async function GET(request: Request) {
   if (!cekCronSecret(request)) {
@@ -43,8 +34,7 @@ export async function GET(request: Request) {
 
     const report = await loadReportData({
       periode: "mingguan",
-      tahun: new Date().getUTCFullYear(),
-      kuartal: 1,
+      ...tahunKuartalWib(),
     });
 
     const { data: admins } = await admin
@@ -100,6 +90,15 @@ ${workloadLines || "• Belum ada data"}`;
       } catch (err) {
         console.error(`Gagal kirim weekly report ke ${chatId}:`, err);
       }
+    }
+
+    // Tandai terkirim hanya kalau minimal satu penerima benar-benar menerima,
+    // supaya run berikutnya (atau ?force=1) bisa mencoba lagi.
+    if (sent === 0) {
+      return NextResponse.json(
+        { ok: false, weekKey, sent, error: chatIds.length ? "Semua pengiriman gagal." : "Belum ada penerima laporan." },
+        { status: 502 },
+      );
     }
 
     await admin
