@@ -77,6 +77,20 @@ export async function POST(
     return jsonError("Gagal membaca kredensial remote.", 500);
   }
 
+  // Audit dulu, baru buka kredensial. Kalau pencatatan gagal, kredensial
+  // tidak ditampilkan (fail-closed).
+  const { error: auditError } = await admin.from("ticket_events").insert({
+    ticket_id: ticketId,
+    aktor_id: user.id,
+    jenis: "kredensial_dilihat",
+    dari: null,
+    ke: role,
+  });
+  if (auditError) {
+    console.error("Gagal mencatat pembukaan kredensial:", auditError.message);
+    return jsonError("Gagal mencatat akses kredensial. Coba lagi.", 500);
+  }
+
   const isClosed = ticket.status === "selesai" || ticket.status === "ditutup";
   const now = Date.now();
   const credentials = (creds ?? []).map((row) => {
@@ -112,13 +126,6 @@ export async function POST(
     }),
   );
 
-  await admin.from("ticket_events").insert({
-    ticket_id: ticketId,
-    aktor_id: user.id,
-    jenis: "kredensial_dilihat",
-    dari: null,
-    ke: role,
-  });
 
   return NextResponse.json(
     { credentials, remotePhotos },

@@ -5,6 +5,8 @@ import { validateImageFile } from "@/lib/image-validation";
 import { dispatchUserNotification, dispatchUsersNotification } from "@/lib/in-app-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
+import { lampiranMasihMuat, PESAN_KUOTA_LAMPIRAN } from "@/lib/kuota-lampiran";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -171,6 +173,9 @@ export async function POST(
     if (!admin) {
       return jsonError("Layanan penyimpanan lampiran belum tersedia.", 500);
     }
+    if (!(await lampiranMasihMuat(admin, id))) {
+      return jsonError(PESAN_KUOTA_LAMPIRAN, 429);
+    }
     const path = `tickets/${id}/${crypto.randomUUID()}.${validatedImage.format.extension}`;
     const { error: uploadError } = await admin.storage
       .from("ticket-attachments")
@@ -179,7 +184,7 @@ export async function POST(
         upsert: false,
       });
     if (uploadError) {
-      return jsonError(`Upload foto gagal: ${uploadError.message}`, 502);
+      return jsonError(pesanErrorAman(uploadError, "Upload foto gagal."), 502);
     }
     uploadedAttachmentPath = path;
 

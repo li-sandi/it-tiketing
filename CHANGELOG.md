@@ -17,6 +17,43 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Anti-robot di form lapor + keterbukaan pemakaian Gemini (audit 8 Des, P0 #3 dan #5)
+
+- `lib/turnstile.ts` (baru) + `components/tiket/TurnstileWidget.tsx` (baru): Cloudflare Turnstile di `/lapor`. Aktif hanya kalau `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` diisi; kosong = perilaku lama. `/api/tiket/publik` memverifikasi token ke Cloudflare (gagal tertutup: Cloudflare tidak terjangkau = 503 dengan pesan jelas). Token diminta ulang setelah kirim gagal.
+- `lib/redaksi-ai.ts` (baru): keluhan disaring sebelum dikirim ke Gemini (password, email, nomor HP, deret angka panjang seperti ID AnyDesk).
+- Form lapor publik dan form tiket login: keterangan di bawah "Ceritakan masalahnya" bahwa isi keluhan dipakai untuk mencari panduan, termasuk lewat AI Google Gemini. Panel Cek Mandiri memberi label "Saran AI (Google Gemini), bisa keliru".
+- Tes: `turnstile.test.ts` (5), `redaksi-ai.test.ts` (2).
+
+---
+
+## [2026-12-15] — Keamanan sedang dan operasional (audit 8 Des)
+
+- `lib/pesan-error.ts` (baru): detail error database tidak lagi dikirim ke browser (20 tempat di API dan aksi tiket). Pesan dari fungsi database sendiri (`RAISE EXCEPTION`, kode P0001) tetap ditampilkan karena memang ditulis untuk pengguna.
+- `lib/kuota-lampiran.ts` (baru): maks. 15 lampiran per tiket di `/api/tiket/lampiran`, komentar, dan balasan publik (gagal tertutup).
+- `lib/push-endpoint.ts` (baru): web push hanya ke layanan push resmi (FCM, Mozilla, Apple, Windows), saat berlangganan dan saat mengirim.
+- `remote-reveal`: audit "kredensial dilihat" dicatat **sebelum** kredensial dibuka; gagal mencatat = kredensial tidak ditampilkan.
+- Hapus dan import CSV aset dicatat di `admin_audit_logs` (import menyimpan data lama yang ditimpa).
+- `lib/retensi.ts` (baru), dijalankan cron auto-close: notifikasi dibaca > 90 hari dan semua > 180 hari dihapus, log pengiriman > 180 hari dihapus, password remote kedaluwarsa dikosongkan. Tiket, riwayat, komentar, dan audit admin tidak disentuh.
+- `scripts/backup-db.sh` / `restore-db.sh`: backup data `public` + akun login terpisah, cek keutuhan + SHA-256. Restore mengosongkan lalu mengisi ulang dalam satu transaksi. `docs/BACKUP.md` (baru). Diuji di Supabase lokal.
+- `docker-compose.onprem.yml`: `POSTGRES_PASSWORD` wajib diisi (tidak ada lagi password bawaan).
+- Tes: `push-endpoint.test.ts` (2).
+
+---
+
+## [2026-12-15] — Alur tiket yang putus: approval, batal, buka ulang, serah-terima, alarm stok (audit 8 Des)
+
+- `app/api/tiket/[id]/approval`: keputusan "ditolak" menutup tiket (status `ditutup`), mencatat event status, dan menulis komentar publik berisi alasan. Tiket tidak lagi menunggu selamanya.
+- `claimTicket`: menolak tiket yang approval-nya `menunggu`/`ditolak`, dan tiket `menunggu_pengadaan` yang stoknya masih 0. Filter yang sama ada di UPDATE (anti balapan).
+- Aksi baru di `app/(app)/tiket/[id]/actions.ts`:
+  - `batalkanTiketOlehUser`: pembuat membatalkan tiket `baru` yang belum diambil IT;
+  - `bukaUlangTiketOlehUser`: pembuat membuka lagi tiket `selesai`, yang kembali ke petugas yang sama, lalu petugas diberi notifikasi;
+  - `serahkanTiket`: IT pemegang atau admin menyerahkan tiket ke IT lain, dengan event `assign`, catatan internal, dan notifikasi ke penerima.
+- UI: `components/tiket/CreatorTicketActions.tsx` dan `components/tiket/HandoverForm.tsx` (baru) di kartu "Aksi Tiket".
+- `lib/stok-alarm.ts` (baru): saat stok turun melewati batas minimum lewat `/api/stok/adjust`, GA dan admin diberi notifikasi (aplikasi + Telegram). Satu kali per penurunan, tidak berulang.
+- Tes: `stok-alarm.test.ts` (2).
+
+---
+
 ## [2026-12-15] — Tutup sisa jalur tulis langsung ke database (audit 8 Des, P0 #4)
 
 - `app/api/tiket/route.ts` (baru): `POST /api/tiket` untuk pembuatan tiket oleh user login. Cek login + asal permintaan, batas 20 tiket per user per 15 menit, kategori internal hanya untuk IT/admin, site mengikuti profil, dan prioritas dihitung di server (klaim jumlah user terdampak dibatasi jumlah user site). Menulis dengan service role.

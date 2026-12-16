@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
+import { redaksiUntukAi } from "@/lib/redaksi-ai";
 import { getFeatureFlags } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -175,7 +176,8 @@ export async function POST(request: Request) {
     articles = data ?? [];
   }
 
-  // Optional Gemini RAG synthesis (never sends PII, contacts, or remote credentials)
+  // Optional Gemini RAG synthesis. Nama/kontak/kredensial tidak pernah dikirim;
+  // keluhan disaring dulu (password, email, nomor HP, deret angka panjang).
   let aiSummary: string | null = null;
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (
@@ -192,7 +194,7 @@ export async function POST(request: Request) {
         )
         .join("\n\n");
 
-      const prompt = `Kamu adalah asisten IT internal. Berikan 2-4 langkah pemeriksaan mandiri singkat dalam bahasa Indonesia berdasarkan SOP berikut. Jangan mengarang langkah di luar SOP.\n\nKeluhan: ${deskripsi}\n\nSOP Referensi:\n${contextText}`;
+      const prompt = `Kamu adalah asisten IT internal. Berikan 2-4 langkah pemeriksaan mandiri singkat dalam bahasa Indonesia berdasarkan SOP berikut. Jangan mengarang langkah di luar SOP.\n\nKeluhan: ${redaksiUntukAi(deskripsi)}\n\nSOP Referensi:\n${contextText}`;
 
       const model =
         process.env.GEMINI_MODEL?.trim().replace(/[^a-z0-9.-]/gi, "") ||

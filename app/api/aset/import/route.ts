@@ -4,6 +4,8 @@ import { parseAssetsCsv } from "@/lib/aset-csv";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
+import { logAdminAction } from "@/lib/admin-audit";
 
 function jsonError(error: string, status: number) {
   return NextResponse.json(
@@ -58,6 +60,17 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  // Catat data lama yang akan ditimpa, supaya import yang salah bisa ditelusuri.
+  // Dibaca per 200 nomor agar URL query tidak terlalu panjang.
+  const existingRows: Array<Record<string, unknown>> = [];
+  const nomorList = rows.map((row) => row.nomor_aset);
+  for (let i = 0; i < nomorList.length; i += 200) {
+    const { data } = await admin
+      .from("assets")
+      .select("nomor_aset, nama_perangkat, pemegang_nama, anydesk_id, uv_id, ram_gb, status, site_id")
+      .in("nomor_aset", nomorList.slice(i, i + 200));
+    existingRows.push(...(data ?? []));
+  }
   const payload = rows.map((row) => ({
     ...row,
     site_id: siteId,
@@ -71,10 +84,18 @@ export async function POST(request: Request) {
 
   if (upsertError) {
     return jsonError(
-      `Gagal mengimpor data aset: ${upsertError.message}`,
+      pesanErrorAman(upsertError, "Gagal mengimpor data aset."),
       500,
     );
   }
+
+  await logAdminAction({
+    aktorId: user.id,
+    aksi: "import",
+    entitas: "aset",
+    ringkasan: `Import CSV aset: ${rows.length} baris, ${existingRows.length} aset lama ditimpa`,
+    detail: { ditimpa: existingRows },
+  });
 
   revalidateTag("assets", { expire: 0 });
   revalidatePath("/aset");
