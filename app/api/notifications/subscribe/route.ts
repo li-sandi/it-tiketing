@@ -3,6 +3,7 @@ import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getVapidPublicKey, isWebPushConfigured } from "@/lib/web-push";
+import { isAllowedPushHost } from "@/lib/push-endpoint";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -63,7 +64,8 @@ function isValidPushEndpoint(endpoint: string): boolean {
     return isValidHttpOrHttpsUrl(originCandidate);
   }
 
-  return isValidHttpOrHttpsUrl(endpoint);
+  // Endpoint push sungguhan harus milik layanan push browser resmi.
+  return isAllowedPushHost(endpoint);
 }
 
 function parseSubscriptionKey(

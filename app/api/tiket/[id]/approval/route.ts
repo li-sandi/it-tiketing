@@ -70,7 +70,7 @@ export async function POST(
 
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
-    .select("id, approval_status")
+    .select("id, approval_status, status")
     .eq("id", ticketId)
     .maybeSingle();
   if (ticketError || !ticket) {
@@ -107,6 +107,36 @@ export async function POST(
     dari: "menunggu",
     ke: keputusan,
   });
+
+  // Ditolak = permintaan tidak dilanjutkan; tiket ditutup supaya tidak
+  // menunggu selamanya di antrian. Alasannya terlihat di riwayat tiket.
+  if (keputusan === "ditolak" && ticket.status !== "selesai" && ticket.status !== "ditutup") {
+    const nowIso = new Date().toISOString();
+    const { error: closeError } = await admin
+      .from("tickets")
+      .update({ status: "ditutup", ditutup_pada: nowIso })
+      .eq("id", ticketId)
+      .not("status", "in", "(selesai,ditutup)");
+    if (closeError) {
+      console.error("Gagal menutup tiket yang ditolak:", closeError.message);
+    } else {
+      await admin.from("ticket_events").insert({
+        ticket_id: ticketId,
+        aktor_id: user.id,
+        jenis: "status",
+        dari: ticket.status,
+        ke: "ditutup",
+      });
+      await admin.from("ticket_comments").insert({
+        ticket_id: ticketId,
+        aktor_id: user.id,
+        penulis_nama: "GA/Admin",
+        penulis_peran: profile.peran,
+        is_internal: false,
+        isi: `Permintaan tidak disetujui${catatan ? `: ${catatan}` : "."} Tiket ditutup. Silakan buat tiket baru kalau masih dibutuhkan.`,
+      });
+    }
+  }
 
   await notifApprovalKeputusan(ticketId, keputusan, catatan).catch((err) =>
     console.error("Gagal notif keputusan approval:", err),

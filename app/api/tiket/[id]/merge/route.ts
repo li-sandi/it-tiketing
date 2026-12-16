@@ -4,6 +4,7 @@ import { checkSameOrigin } from "@/lib/csrf";
 import { notifTiketDigabung } from "@/lib/notifikasi";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,7 +84,7 @@ export async function POST(
     },
   );
   if (mergeError) {
-    return jsonError(mergeError.message, 400);
+    return jsonError(pesanErrorAman(mergeError, "Permintaan tidak dapat diproses."), 400);
   }
 
   if (parentTicket?.nomor_tiket) {

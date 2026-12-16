@@ -11,13 +11,12 @@ import PriorityPreviewBanner from "@/components/tiket/PriorityPreviewBanner";
 import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
 import ImageDropzone from "@/components/ui/ImageDropzone";
-import { hitungPrioritas, parseAturanKenaikan } from "@/lib/prioritas";
+import { parseAturanKenaikan } from "@/lib/prioritas";
 import {
   formatProcurementEstimate,
   resolveInitialTicketStockState,
   type InventoryStockItem,
 } from "@/lib/stok";
-import { createClient } from "@/lib/supabase/client";
 
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -66,13 +65,11 @@ async function hasSupportedImageSignature(file: File) {
 
 export default function TicketForm({
   categories,
-  userId,
   siteId,
   jumlahUserSite,
   stocks = [],
 }: {
   categories: CategoryOption[];
-  userId: string;
   siteId: string | null;
   jumlahUserSite: number;
   stocks?: InventoryStockItem[];
@@ -174,6 +171,10 @@ export default function TicketForm({
       setError("Pilih dulu jenis masalahnya.");
       return;
     }
+    if (deskripsi.trim().length < 5) {
+      setError("Ceritakan masalahnya minimal 5 huruf.");
+      return;
+    }
 
     if (needsAffectedUsers && (jumlahUser === "" || jumlahUser < 1)) {
       setError("Isi berapa orang yang ikut terdampak (minimal 1).");
@@ -213,39 +214,35 @@ export default function TicketForm({
     setError(null);
     setNotice(null);
 
-    const prioritas = hitungPrioritas({
-      prioritasDefault: kategori.prioritas_default,
-      aturan,
-      jumlahUserTerdampak: typeof jumlahUser === "number" ? jumlahUser : undefined,
-      jumlahUserSite,
-      jumlahTaskVendor: typeof jumlahTask === "number" ? jumlahTask : undefined,
-    });
-
-    const supabase = createClient();
-    const { data: ticket, error: ticketError } = await supabase
-      .from("tickets")
-      .insert({
-        pembuat_id: userId,
-        site_id: siteId,
-        category_id: kategori.id,
-        tipe: kategori.tipe,
-        deskripsi: deskripsi.trim(),
-        prioritas,
-        jumlah_user_terdampak:
-          typeof jumlahUser === "number" ? jumlahUser : null,
-        jumlah_task:
-          typeof jumlahTask === "number" ? jumlahTask : null,
-        nomor_aset: nomorAset.trim() || null,
-        penanganan,
-        rekomendasi_upgrade_ram: requestUpgradeRam,
-      })
-      .select("id, status")
-      .single();
-
-    if (ticketError || !ticket) {
-      setError(
-        `Gagal membuat tiket: ${ticketError?.message ?? "Respons tiket kosong."}`,
-      );
+    let ticket: { id: string; status: string };
+    try {
+      const createResponse = await fetch("/api/tiket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId,
+          categoryId: kategori.id,
+          deskripsi: deskripsi.trim(),
+          jumlahUserTerdampak: typeof jumlahUser === "number" ? jumlahUser : null,
+          jumlahTask: typeof jumlahTask === "number" ? jumlahTask : null,
+          nomorAset: nomorAset.trim() || null,
+          penanganan,
+          rekomendasiUpgradeRam: requestUpgradeRam,
+        }),
+      });
+      const createResult = (await createResponse.json()) as {
+        id?: string;
+        status?: string;
+        error?: string;
+      };
+      if (!createResponse.ok || !createResult.id) {
+        setError(`Gagal membuat tiket: ${createResult.error ?? "Respons tiket kosong."}`);
+        setLoading(false);
+        return;
+      }
+      ticket = { id: createResult.id, status: createResult.status ?? "baru" };
+    } catch {
+      setError("Gagal membuat tiket: tidak dapat menghubungi server.");
       setLoading(false);
       return;
     }

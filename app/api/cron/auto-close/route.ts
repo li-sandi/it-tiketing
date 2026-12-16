@@ -3,6 +3,7 @@ import { cekCronSecret } from "@/lib/cron-auth";
 import { catatHeartbeat } from "@/lib/cron-heartbeat";
 import { notifTiketDitutupOtomatis } from "@/lib/notifikasi";
 import { purgeRemoteScreenshots } from "@/lib/remote-cleanup";
+import { bersihkanDataLama } from "@/lib/retensi";
 import { getFeatureFlags } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -89,6 +90,12 @@ export async function GET(request: Request) {
       }
     }
 
+    const retensi = await bersihkanDataLama().catch((err) => {
+      console.error("Retensi data gagal:", err);
+      return null;
+    });
+    if (retensi?.galat.length) console.error("Retensi data sebagian gagal:", retensi.galat);
+
     await catatHeartbeat("auto-close");
 
     return NextResponse.json({
@@ -97,6 +104,7 @@ export async function GET(request: Request) {
       closed: closedIds.length,
       notified: notifiedIds.length,
       closedIds,
+      retensi,
     });
   } catch (error) {
     const message =

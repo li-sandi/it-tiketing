@@ -4,6 +4,7 @@ import { checkSameOrigin } from "@/lib/csrf";
 import { dispatchUsersNotification } from "@/lib/in-app-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,7 +122,7 @@ export async function POST(request: Request) {
 
   if (updateError) {
     return jsonError(
-      `Gagal mengembalikan tiket ke antrian: ${updateError.message}`,
+      pesanErrorAman(updateError, "Gagal mengembalikan tiket ke antrian."),
       500,
     );
   }

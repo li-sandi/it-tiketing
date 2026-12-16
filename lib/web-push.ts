@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sendNotification, setVapidDetails } from "web-push";
+import { isAllowedPushHost } from "@/lib/push-endpoint";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type WebPushDispatchResult = {
@@ -146,7 +147,7 @@ export async function sendWebPushToUser(params: {
   const failures: string[] = [];
 
   for (const sub of subscriptions) {
-    if (isPlaceholderOrInvalidSubscription(sub)) {
+    if (isPlaceholderOrInvalidSubscription(sub) || !isAllowedPushHost(sub.endpoint)) {
       skipped += 1;
       continue;
     }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { checkSameOrigin } from "@/lib/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { pesanErrorAman } from "@/lib/pesan-error";
 
 function jsonError(error: string, status: number) {
   return NextResponse.json(
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return jsonError(`Gagal menyimpan aset: ${error.message}`, 400);
+    return jsonError(pesanErrorAman(error, "Gagal menyimpan aset."), 400);
   }
 
   revalidateTag("assets", { expire: 0 });
