@@ -73,7 +73,6 @@ async function NewTicketFormLoader() {
     <TicketForm
       categories={categories}
       stocks={stocks}
-      userId={profile.id}
       siteId={siteId}
       jumlahUserSite={jumlahUserSite}
     />
