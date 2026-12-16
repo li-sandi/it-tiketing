@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { checkSameOrigin } from "@/lib/csrf";
+import { kirimAlarmStokMenipis } from "@/lib/stok-alarm";
 import { createClient } from "@/lib/supabase/server";
 import { pesanErrorAman } from "@/lib/pesan-error";
 
@@ -125,6 +126,10 @@ export async function POST(request: NextRequest) {
     stok_sesudah: number;
     stok_minimum: number;
   };
+
+  await kirimAlarmStokMenipis(result).catch((err) =>
+    console.error("Gagal mengirim alarm stok menipis:", err),
+  );
 
   let waitingProcurementCount = 0;
   if (result.stok_sebelum <= 0 && result.stok_sesudah > 0) {

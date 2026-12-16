@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import ApprovalActions from "@/components/tiket/ApprovalActions";
 import AttachmentGallery from "@/components/tiket/AttachmentGallery";
+import CreatorTicketActions from "@/components/tiket/CreatorTicketActions";
+import HandoverForm from "@/components/tiket/HandoverForm";
 import MergeTicketPanel from "@/components/tiket/MergeTicketPanel";
 import PromoteWikiButton from "@/components/tiket/PromoteWikiButton";
 import RemoteCredentialPanel from "@/components/tiket/RemoteCredentialPanel";
@@ -419,6 +421,10 @@ async function TicketDetailCore({
     notFound();
   }
   const isCreator = ticket.pembuat_id === profile.id;
+  const { data: itStaffRows } = isStaff
+    ? await supabase.from("users").select("id, nama").eq("peran", "it").order("nama")
+    : { data: [] as Array<{ id: string; nama: string }> };
+  const itStaff = (itStaffRows ?? []) as Array<{ id: string; nama: string }>;
 
   const coreIds = Array.from(
     new Set(
@@ -794,8 +800,24 @@ async function TicketDetailCore({
               cannedResponses={wikiTemplates}
             />
           )}
+          {isStaff &&
+            ticket.it_id &&
+            status !== "selesai" &&
+            status !== "ditutup" &&
+            (role === "admin" || ticket.it_id === profile.id) && (
+              <HandoverForm
+                ticketId={ticket.id}
+                staff={itStaff.filter((person) => person.id !== ticket.it_id)}
+              />
+            )}
+          {isCreator && status === "baru" && !ticket.it_id && (
+            <CreatorTicketActions ticketId={ticket.id} mode="batal" />
+          )}
           {isCreator && status === "selesai" && (
-            <UserRatingForm ticketId={ticket.id} />
+            <>
+              <UserRatingForm ticketId={ticket.id} />
+              <CreatorTicketActions ticketId={ticket.id} mode="buka_ulang" />
+            </>
           )}
           {status === "ditutup" && ticket.rating != null && (
             <p className="inline-block rounded-lg border bg-[var(--surface-muted)] p-3 text-sm">

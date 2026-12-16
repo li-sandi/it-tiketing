@@ -75,7 +75,7 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
 
   const { data: ticket, error: readError } = await context.supabase
     .from("tickets")
-    .select("id, it_id, status")
+    .select("id, it_id, status, approval_status, stock_kode")
     .eq("id", ticketId)
     .maybeSingle();
 
@@ -86,6 +86,23 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
     ticket.it_id
   ) {
     return { error: "Tiket ini sudah diproses atau sudah diambil IT lain." };
+  }
+  // Gerbang persetujuan GA dan stok tidak boleh dilewati saat mengambil tiket.
+  if (ticket.approval_status === "menunggu") {
+    return { error: "Tiket ini masih menunggu persetujuan GA/Admin." };
+  }
+  if (ticket.approval_status === "ditolak") {
+    return { error: "Permintaan di tiket ini tidak disetujui GA/Admin." };
+  }
+  if (ticket.status === "menunggu_pengadaan" && ticket.stock_kode) {
+    const { data: stock } = await context.supabase
+      .from("inventory_stocks")
+      .select("jumlah_stok")
+      .eq("kode", ticket.stock_kode)
+      .maybeSingle();
+    if (!stock || stock.jumlah_stok <= 0) {
+      return { error: "Stok barang untuk tiket ini belum tersedia." };
+    }
   }
 
   const now = new Date().toISOString();
@@ -99,6 +116,7 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
     .eq("id", ticketId)
     .in("status", ["baru", "menunggu_pengadaan"])
     .is("it_id", null)
+    .not("approval_status", "in", "(menunggu,ditolak)")
     .select("id")
     .maybeSingle();
 
@@ -409,4 +427,214 @@ export async function tutupTiketOlehUser(
   revalidatePath(`/tiket/${ticketId}`);
   revalidatePath("/tiket");
   return { notice: "Tiket berhasil ditutup. Terima kasih atas rating Anda." };
+}
+
+function cleanReason(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 1000) : "";
+}
+
+async function loadCreatorTicket(ticketId: string) {
+  if (!uuidPattern.test(ticketId)) return { error: "ID tiket tidak valid." } as const;
+  const auth = await requireAuthUser();
+  if (!auth) return { error: "Belum login." } as const;
+  const admin = createAdminClient();
+  const { data: ticket, error } = await admin
+    .from("tickets")
+    .select("id, nomor_tiket, pembuat_id, it_id, status")
+    .eq("id", ticketId)
+    .maybeSingle();
+  if (error) {
+    console.error("Gagal membaca tiket untuk aksi pembuat:", error.message);
+    return { error: "Gagal membaca tiket." } as const;
+  }
+  if (!ticket) return { error: "Tiket tidak ditemukan." } as const;
+  if (ticket.pembuat_id !== auth.user.id) {
+    return { error: "Hanya pembuat tiket yang bisa melakukan ini." } as const;
+  }
+  return { admin, user: auth.user, ticket } as const;
+}
+
+/** Pembuat membatalkan tiket yang belum diambil IT. */
+export async function batalkanTiketOlehUser(
+  ticketId: string,
+  alasan: string,
+): Promise<ActionResult> {
+  const loaded = await loadCreatorTicket(ticketId);
+  if ("error" in loaded) return { error: loaded.error };
+  const { admin, user, ticket } = loaded;
+  const reason = cleanReason(alasan);
+  if (reason.length < 3) return { error: "Tulis alasan singkat pembatalan." };
+  if (ticket.status !== "baru" || ticket.it_id) {
+    return { error: "Tiket yang sudah diambil IT tidak bisa dibatalkan. Tulis komentar ke petugas." };
+  }
+
+  const { data: updated, error } = await admin
+    .from("tickets")
+    .update({ status: "ditutup", ditutup_pada: new Date().toISOString() })
+    .eq("id", ticketId)
+    .eq("status", "baru")
+    .is("it_id", null)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("Gagal membatalkan tiket:", error.message);
+    return { error: "Gagal membatalkan tiket." };
+  }
+  if (!updated) return { error: "Tiket baru saja diambil IT. Muat ulang halaman." };
+
+  await admin.from("ticket_events").insert({
+    ticket_id: ticketId,
+    aktor_id: user.id,
+    jenis: "status",
+    dari: "baru",
+    ke: "ditutup",
+  });
+  await admin.from("ticket_comments").insert({
+    ticket_id: ticketId,
+    aktor_id: user.id,
+    penulis_nama: user.email ?? "Pelapor",
+    penulis_peran: "user",
+    is_internal: false,
+    isi: `Tiket dibatalkan oleh pelapor: ${reason}`,
+  });
+
+  revalidatePath(`/tiket/${ticketId}`);
+  revalidatePath("/tiket");
+  revalidatePath("/antrian");
+  return { notice: "Tiket dibatalkan." };
+}
+
+/** Pembuat membuka lagi tiket berstatus selesai (sebelum ditutup) kalau masalah belum beres. */
+export async function bukaUlangTiketOlehUser(
+  ticketId: string,
+  alasan: string,
+): Promise<ActionResult> {
+  const loaded = await loadCreatorTicket(ticketId);
+  if ("error" in loaded) return { error: loaded.error };
+  const { admin, user, ticket } = loaded;
+  const reason = cleanReason(alasan);
+  if (reason.length < 5) return { error: "Ceritakan singkat apa yang masih bermasalah." };
+  if (ticket.status !== "selesai") {
+    return { error: "Hanya tiket berstatus selesai yang bisa dibuka lagi." };
+  }
+
+  // Kembali ke petugas yang sama; kalau tidak ada petugas, masuk antrian lagi.
+  const nextStatus = ticket.it_id ? "diproses" : "baru";
+  const { data: updated, error } = await admin
+    .from("tickets")
+    .update({ status: nextStatus, selesai_pada: null })
+    .eq("id", ticketId)
+    .eq("status", "selesai")
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("Gagal membuka ulang tiket:", error.message);
+    return { error: "Gagal membuka ulang tiket." };
+  }
+  if (!updated) return { error: "Status tiket baru saja berubah. Muat ulang halaman." };
+
+  await admin.from("ticket_events").insert({
+    ticket_id: ticketId,
+    aktor_id: user.id,
+    jenis: "status",
+    dari: "selesai",
+    ke: nextStatus,
+  });
+  await admin.from("ticket_comments").insert({
+    ticket_id: ticketId,
+    aktor_id: user.id,
+    penulis_nama: user.email ?? "Pelapor",
+    penulis_peran: "user",
+    is_internal: false,
+    isi: `Tiket dibuka lagi oleh pelapor: ${reason}`,
+  });
+
+  if (ticket.it_id) {
+    await dispatchUserNotification({
+      userId: ticket.it_id,
+      ticketId,
+      jenis: "tiket_dibuka_ulang",
+      judul: `Tiket ${ticket.nomor_tiket} dibuka lagi`,
+      pesan: reason.slice(0, 200),
+      tautan: `/tiket/${ticketId}`,
+    }).catch((err) => console.error("Gagal notif buka ulang:", err));
+  }
+
+  revalidatePath(`/tiket/${ticketId}`);
+  revalidatePath("/tiket");
+  revalidatePath("/antrian");
+  return { notice: "Tiket dibuka lagi dan dikembalikan ke tim IT." };
+}
+
+/** IT pemegang (atau admin) menyerahkan tiket ke petugas IT lain. */
+export async function serahkanTiket(
+  ticketId: string,
+  itIdBaru: string,
+  catatan: string,
+): Promise<ActionResult> {
+  if (!uuidPattern.test(ticketId) || !/^[0-9a-f-]{36}$/i.test(itIdBaru)) {
+    return { error: "Data serah-terima tidak valid." };
+  }
+  const context = await getActionContext();
+  if (isActionError(context)) return context;
+
+  const admin = createAdminClient();
+  const [{ data: ticket }, { data: target }] = await Promise.all([
+    admin.from("tickets").select("id, nomor_tiket, it_id, status").eq("id", ticketId).maybeSingle(),
+    admin.from("users").select("id, nama, peran").eq("id", itIdBaru).maybeSingle(),
+  ]);
+  if (!ticket) return { error: "Tiket tidak ditemukan." };
+  if (!target || target.peran !== "it") return { error: "Petugas tujuan harus akun IT." };
+  if (ticket.status === "selesai" || ticket.status === "ditutup" || !ticket.it_id) {
+    return { error: "Hanya tiket yang sedang dipegang petugas yang bisa diserahkan." };
+  }
+  if (ticket.it_id === target.id) return { error: "Tiket sudah dipegang petugas itu." };
+  if (context.role !== "admin" && ticket.it_id !== context.userId) {
+    return { error: "Hanya petugas pemegang tiket atau admin yang bisa menyerahkan." };
+  }
+
+  const { data: updated, error } = await admin
+    .from("tickets")
+    .update({ it_id: target.id })
+    .eq("id", ticketId)
+    .eq("it_id", ticket.it_id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("Gagal menyerahkan tiket:", error.message);
+    return { error: "Gagal menyerahkan tiket." };
+  }
+  if (!updated) return { error: "Pemegang tiket baru saja berubah. Muat ulang halaman." };
+
+  const note = cleanReason(catatan);
+  await admin.from("ticket_events").insert({
+    ticket_id: ticketId,
+    aktor_id: context.userId,
+    jenis: "assign",
+    dari: ticket.it_id,
+    ke: target.id,
+  });
+  if (note) {
+    await admin.from("ticket_comments").insert({
+      ticket_id: ticketId,
+      aktor_id: context.userId,
+      penulis_nama: "Tim IT",
+      penulis_peran: context.role,
+      is_internal: true,
+      isi: `Serah-terima ke ${target.nama}: ${note}`,
+    });
+  }
+  await dispatchUserNotification({
+    userId: target.id,
+    ticketId,
+    jenis: "tiket_diserahkan",
+    judul: `Tiket ${ticket.nomor_tiket} diserahkan ke Anda`,
+    pesan: note || "Silakan lanjutkan penanganan tiket ini.",
+    tautan: `/tiket/${ticketId}`,
+  }).catch((err) => console.error("Gagal notif serah-terima:", err));
+
+  revalidatePath(`/tiket/${ticketId}`);
+  revalidatePath("/antrian");
+  revalidatePath("/dashboard");
+  return { notice: `Tiket diserahkan ke ${target.nama}.` };
 }
