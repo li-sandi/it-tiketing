@@ -102,6 +102,9 @@ export default function SelfCheckPanel({
 
       {aiSummary && (
         <div className="rounded-lg border bg-[var(--surface)] p-3 text-xs whitespace-pre-wrap text-[var(--foreground)]">
+          <p className="mb-1 font-semibold not-italic text-[var(--secondary)]">
+            Saran AI (Google Gemini), bisa keliru:
+          </p>
           {aiSummary}
         </div>
       )}
