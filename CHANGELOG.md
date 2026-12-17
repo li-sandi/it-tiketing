@@ -88,6 +88,15 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-16] — Status layanan IT mengikuti jam kerja
+
+- `lib/jam-layanan.ts`: `statusLayanan(now)` menghitung buka/off dari jam WIB (UTC+7, bukan jam server/perangkat), Senin–Jumat 08.00–17.00, plus teks kapan buka lagi.
+- `components/public/StatusLayananBadge.tsx`: badge klien (beranda dirender statis), dihitung saat dibuka dan tiap menit. Off: badge abu-abu + catatan urgent tetap dilayani lewat remote.
+- `app/page.tsx`: badge "Portal Layanan Aktif" yang selalu hijau diganti badge di atas; keterangan Jam Layanan IT ditambah catatan urgent via remote.
+- Tes: `lib/__tests__/jam-layanan.test.ts` (5 kasus, lolos di TZ Asia/Jakarta, UTC, America/New_York). Hari libur nasional belum dihitung.
+
+---
+
 ## [2026-12-15] — ID karyawan wajib di form Lapor
 
 - Migrasi `0038_ticket_employee_id.sql`: kolom `tickets.pembuat_id_karyawan` dengan check format `DB` + 9 angka (bulan 01–12) + grant SELECT kolom ke `authenticated` (mengikuti pola grant per kolom dari 0037).
