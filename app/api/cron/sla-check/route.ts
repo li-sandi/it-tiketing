@@ -22,7 +22,62 @@ type Candidate = {
   ticketNumber: string;
   priority: string;
   description: string;
+  // Kunci dedup: pengingat dikirim ulang kalau prioritas atau batasnya berubah.
+  levelKey: string;
 };
+
+const PAGE_SIZE = 500;
+const SEND_CONCURRENCY = 5;
+// Ambang peringatan terbesar (P2/P3 = 15 menit) + sedikit cadangan.
+const LOOKAHEAD_MINUTES = 20;
+
+type ActiveTicket = {
+  id: string;
+  nomor_tiket: string;
+  prioritas: string;
+  status: string;
+  it_id: string | null;
+  site_id: string | null;
+  deskripsi: string;
+  sla_respon_batas: string | null;
+  sla_resolusi_batas: string | null;
+};
+
+// Hanya tiket yang batasnya sudah dekat/lewat, dibaca per halaman supaya
+// insiden massal tidak terpotong diam-diam di batas baris PostgREST.
+async function loadDueTickets(
+  admin: ReturnType<typeof createAdminClient>,
+  now: number,
+): Promise<ActiveTicket[]> {
+  const horizon = new Date(now + LOOKAHEAD_MINUTES * 60 * 1000).toISOString();
+  const rows: ActiveTicket[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await admin
+      .from("tickets")
+      .select(
+        "id, nomor_tiket, prioritas, status, it_id, site_id, deskripsi, sla_respon_batas, sla_resolusi_batas",
+      )
+      .in("status", [...ACTIVE_STATUSES])
+      .or(`sla_respon_batas.lte.${horizon},sla_resolusi_batas.lte.${horizon}`)
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(`Gagal memuat tiket aktif: ${error.message}`);
+    rows.push(...((data ?? []) as ActiveTicket[]));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+async function runLimited<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
+  let index = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const item = items[index++];
+      await worker(item);
+    }
+  });
+  await Promise.all(runners);
+}
 
 function buildTicketLink(ticketId: string) {
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
@@ -73,21 +128,12 @@ export async function GET(request: Request) {
     const admin = createAdminClient();
     const now = Date.now();
 
-    const { data: tickets, error: ticketsError } = await admin
-      .from("tickets")
-      .select(
-        "id, nomor_tiket, prioritas, status, it_id, site_id, deskripsi, sla_respon_batas, sla_resolusi_batas",
-      )
-      .in("status", [...ACTIVE_STATUSES]);
-
-    if (ticketsError) {
-      throw new Error(`Gagal memuat tiket aktif: ${ticketsError.message}`);
-    }
+    const tickets = await loadDueTickets(admin, now);
 
     const candidates: Candidate[] = [];
     const agingQueue: string[] = [];
 
-    for (const ticket of tickets ?? []) {
+    for (const ticket of tickets) {
       const warningMinutes = ambangWarningMenit(ticket.prioritas);
       const responseDeadline = ticket.sla_respon_batas
         ? new Date(ticket.sla_respon_batas).getTime()
@@ -113,6 +159,7 @@ export async function GET(request: Request) {
             ticketNumber: ticket.nomor_tiket,
             priority: ticket.prioritas,
             description: ticket.deskripsi,
+            levelKey: `${ticket.prioritas}@${ticket.sla_respon_batas}`,
           });
         }
         if (
@@ -140,13 +187,14 @@ export async function GET(request: Request) {
             ticketNumber: ticket.nomor_tiket,
             priority: ticket.prioritas,
             description: ticket.deskripsi,
+            levelKey: `${ticket.prioritas}@${ticket.sla_resolusi_batas}`,
           });
         }
       }
     }
 
     const results: Array<{ ticket: string; tipe: SlaNotificationType; terkirim: number }> = [];
-    for (const candidate of candidates) {
+    await runLimited(candidates, SEND_CONCURRENCY, async (candidate) => {
       try {
         const recipients = await findRecipients(admin, candidate);
         const late = candidate.type.endsWith("_lewat");
@@ -168,6 +216,7 @@ ${description}
           candidate.type,
           recipients.map(({ id, nama, telegram_id }) => ({ id, nama, telegram_id })),
           message,
+          candidate.levelKey,
         );
         results.push({
           ticket: candidate.ticketNumber,
@@ -182,7 +231,7 @@ ${description}
           terkirim: 0,
         });
       }
-    }
+    });
 
     const agedResults: Array<{ ticketId: string; from: string; to: string }> = [];
     for (const ticketId of agingQueue) {
@@ -215,7 +264,7 @@ ${description}
 
     return NextResponse.json({
       ok: true,
-      totalTiket: tickets?.length ?? 0,
+      totalTiket: tickets.length,
       totalKandidat: candidates.length,
       hasil: results,
       aged: agedResults,

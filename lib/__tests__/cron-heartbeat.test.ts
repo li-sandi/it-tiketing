@@ -9,7 +9,14 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       if (table === "tickets") {
-        return { select: () => ({ in: ticketsIn }) };
+        // select().in().or().order().range() -> hasil query
+        const chain = {
+          in: () => chain,
+          or: () => chain,
+          order: () => chain,
+          range: () => ticketsIn(),
+        };
+        return { select: () => chain };
       }
       return from(table);
     },

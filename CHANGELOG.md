@@ -19,6 +19,19 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-15] — Ketepatan SLA dan laporan mingguan (audit 8 Des, "Kebenaran SLA & data")
+
+- `supabase/migrations/0041_sla_level_dedup_honest_metrics.sql`:
+  - `telegram_notification_deliveries.level_key` + unik `(tiket, jenis, penerima, level_key)`; RPC `claim/finish_telegram_notification` mendapat `p_level_key` (default `''`, pemanggil lama tetap jalan).
+  - `tickets.sla_resolusi_batas_awal` diisi trigger `trg_zz_catat_sla_resolusi_awal` saat insert (tiket lama di-backfill dari batas sekarang).
+  - `add_working_days_wib` membaca `workdays` dari `settings.working_hours` (sebelumnya Sabtu–Minggu ditulis mati), dengan pengaman 366 hari.
+- `app/api/cron/sla-check`: hanya memuat tiket yang batasnya ≤ 20 menit lagi, per halaman 500 baris, kirim paralel maksimal 5. Kunci dedup = `prioritas@batas`, jadi pengingat terkirim lagi setelah aging atau batas berubah. Aging: satu pengingat per level baru.
+- `lib/laporan-metrics.ts`: kepatuhan SLA dinilai terhadap batas awal + total waktu jeda resmi, bukan batas yang sudah diundur aging/reset pengadaan.
+- `app/api/cron/weekly-report` + `lib/minggu-laporan.ts` (baru): minggu ISO dan tahun/kuartal menurut WIB; tidak ditandai terkirim kalau 0 penerima berhasil (balas 502 supaya bisa diulang).
+- Tes: `laporan.test.ts` (+2), `weekly-report-week.test.ts` (2), mock `cron-heartbeat.test.ts` disesuaikan.
+
+---
+
 ## [2026-12-15] — Anti-robot di form lapor + keterbukaan pemakaian Gemini (audit 8 Des, P0 #3 dan #5)
 
 - `lib/turnstile.ts` (baru) + `components/tiket/TurnstileWidget.tsx` (baru): Cloudflare Turnstile di `/lapor`. Aktif hanya kalau `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` diisi; kosong = perilaku lama. `/api/tiket/publik` memverifikasi token ke Cloudflare (gagal tertutup: Cloudflare tidak terjangkau = 503 dengan pesan jelas). Token diminta ulang setelah kirim gagal.

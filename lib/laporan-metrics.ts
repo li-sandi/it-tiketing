@@ -14,7 +14,24 @@ export type ReportTicketRow = {
   selesai_pada: string | null;
   sla_respon_batas: string | null;
   sla_resolusi_batas: string | null;
+  // Batas saat tiket dibuat (0041) + total waktu jeda (menunggu user/barang/
+  // kunjungan). Kepatuhan dinilai terhadap ini, bukan batas yang sudah
+  // diundur oleh aging atau reset pengadaan.
+  sla_resolusi_batas_awal?: string | null;
+  sla_total_paused_seconds?: number | null;
 };
+
+export function batasKepatuhanMs(t: ReportTicketRow): number | null {
+  if (t.sla_resolusi_batas_awal) {
+    const awal = new Date(t.sla_resolusi_batas_awal).getTime();
+    if (!Number.isFinite(awal)) return null;
+    const jeda = Math.max(0, t.sla_total_paused_seconds ?? 0) * 1000;
+    return awal + jeda;
+  }
+  if (!t.sla_resolusi_batas) return null;
+  const batas = new Date(t.sla_resolusi_batas).getTime();
+  return Number.isFinite(batas) ? batas : null;
+}
 
 export type ItWorkloadRow = {
   itId: string;
@@ -217,10 +234,10 @@ export function computeWorkloadMetrics(
     }
 
     let ticketSlaMet: boolean | null = null;
-    if (isDone && t.selesai_pada && t.sla_resolusi_batas) {
+    const slaMs = isDone && t.selesai_pada ? batasKepatuhanMs(t) : null;
+    if (isDone && t.selesai_pada && slaMs !== null) {
       const doneMs = new Date(t.selesai_pada).getTime();
-      const slaMs = new Date(t.sla_resolusi_batas).getTime();
-      if (Number.isFinite(doneMs) && Number.isFinite(slaMs)) {
+      if (Number.isFinite(doneMs)) {
         slaEligible++;
         const met = doneMs <= slaMs;
         if (met) slaMet++;
@@ -340,10 +357,10 @@ export function computeSlaByPriority(
     const entry = map.get(key)!;
     entry.total += 1;
     const isDone = t.status === "selesai" || t.status === "ditutup";
-    if (isDone && t.selesai_pada && t.sla_resolusi_batas) {
+    const slaMs = isDone && t.selesai_pada ? batasKepatuhanMs(t) : null;
+    if (isDone && t.selesai_pada && slaMs !== null) {
       const doneMs = new Date(t.selesai_pada).getTime();
-      const slaMs = new Date(t.sla_resolusi_batas).getTime();
-      if (Number.isFinite(doneMs) && Number.isFinite(slaMs)) {
+      if (Number.isFinite(doneMs)) {
         entry.eligible += 1;
         if (doneMs <= slaMs) {
           entry.patuh += 1;
