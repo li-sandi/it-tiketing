@@ -4,6 +4,23 @@ Catatan perubahan untuk laporan ke atasan, urut dari yang terbaru. Satu entri pe
 
 ---
 
+## 16 Desember 2026: Status layanan IT di beranda tampil "Off" di luar jam kerja
+
+**Status:** belum aktif. Perubahan sudah dibuat dan dites di cabang `feat/status-layanan-jam-kerja` di komputer Miko, menunggu di-push dan digabung (merge) oleh Miko.
+
+- **Apa yang berubah:** tanda status di beranda yang dulu selalu hijau ("Portal Layanan Aktif") sekarang mengikuti jam kerja **Senin s.d. Jumat, 08.00 - 17.00 WIB**. Di jam kerja tampil hijau "Layanan IT Buka". Di luar jam itu (malam, Sabtu, Minggu) tampil abu-abu "Layanan IT Off (di luar jam kerja)", disertai keterangan bahwa masalah **urgent yang bisa ditangani lewat remote tetap dilayani**, dan kapan layanan normal buka lagi (misalnya "besok pukul 08.00 WIB" atau "Senin pukul 08.00 WIB"). Keterangan jam layanan di bawah halaman juga ditambah kalimat yang sama.
+- **Kenapa:** permintaan Miko. Jam 17.20 WIB tanda status masih hijau, sehingga karyawan bisa mengira tim IT masih siaga penuh.
+- **Dampak untuk kantor:** karyawan tahu kapan IT buka normal, dan tetap tahu bahwa masalah mendesak di luar jam kerja masih bisa dibantu dari jarak jauh. Jam dihitung dengan waktu WIB, jadi hasilnya sama walau HP/laptop karyawan memakai zona waktu lain. Status diperbarui otomatis tiap menit tanpa perlu memuat ulang halaman.
+- **Batasan:** hari libur nasional belum dihitung. Pada tanggal merah di hari kerja, status masih tampil "Buka".
+- **Hasil audit:**
+  - 5 tes otomatis baru untuk aturan jam kerja lolos di zona waktu Jakarta, UTC, dan New York (termasuk Rabu 17.20, Jumat 17.00, Sabtu, Minggu, dan pagi sebelum 08.00).
+  - Pemeriksaan kode (ESLint) dan pemeriksaan tipe seluruh proyek (TypeScript) lolos tanpa error.
+  - Keamanan: tidak ada data baru yang dikirim atau dibaca dari server; perubahan hanya tampilan. File lain tidak tersentuh.
+  - Belum ada screenshot desktop/HP, karena aplikasi tidak bisa dijalankan dari sesi ini. Perlu dicek sekali setelah digabung.
+- **Langkah berikutnya:** Miko push cabang dan gabungkan. Setelah live, cek beranda di luar jam kerja. Bila perlu, hari libur nasional bisa ditambahkan belakangan.
+
+---
+
 ## 15 Desember 2026: Form lapor wajib mengisi ID karyawan
 
 **Status:** sudah aktif di server utama (https://it-tiketing.vercel.app) sejak 15 Desember 2026 sore, atas persetujuan Miko. Kolom ID karyawan ditambahkan di database live lebih dulu, lalu kode digabung. Sudah dicek: form Lapor menampilkan isian ID karyawan, dan kiriman dengan ID asal ditolak server.
