@@ -12,11 +12,6 @@ import RemoteCredentialFields from "@/components/tiket/RemoteCredentialFields";
 import SelfCheckPanel from "@/components/tiket/SelfCheckPanel";
 import ImageDropzone from "@/components/ui/ImageDropzone";
 import { parseAturanKenaikan } from "@/lib/prioritas";
-import {
-  formatProcurementEstimate,
-  resolveInitialTicketStockState,
-  type InventoryStockItem,
-} from "@/lib/stok";
 
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -67,12 +62,10 @@ export default function TicketForm({
   categories,
   siteId,
   jumlahUserSite,
-  stocks = [],
 }: {
   categories: CategoryOption[];
   siteId: string | null;
   jumlahUserSite: number;
-  stocks?: InventoryStockItem[];
 }) {
   const router = useRouter();
   const [categoryId, setCategoryId] = useState("");
@@ -140,11 +133,6 @@ export default function TicketForm({
 
   const kategori = categories.find((category) => category.id === categoryId);
   const aturan = parseAturanKenaikan(kategori?.prioritas_naik);
-  const stocksByKode = Object.fromEntries(stocks.map((s) => [s.kode, s]));
-  const stockCheck = resolveInitialTicketStockState(
-    kategori?.stock_kode,
-    stocksByKode,
-  );
   const needsAffectedUsers =
     aturan?.tipe === "persen_site" ||
     aturan?.tipe === "jumlah_user" ||
@@ -343,9 +331,7 @@ export default function TicketForm({
 
     shouldResetRef.current = true;
     resetFormState();
-    router.push(
-      ticket.status === "menunggu_pengadaan" ? `/tiket/${ticket.id}` : "/tiket",
-    );
+    router.push("/tiket");
     router.refresh();
   }
 
@@ -388,35 +374,10 @@ export default function TicketForm({
       )}
 
       {kategori?.stock_kode && (
-        <div
-          className={`rounded-xl border p-3.5 text-sm ${
-            stockCheck.needsProcurement
-              ? "border-amber-300 bg-amber-50 text-amber-950"
-              : "border-emerald-300 bg-emerald-50 text-emerald-950"
-          }`}
-        >
-          {stockCheck.needsProcurement ? (
-            <>
-              <p className="font-semibold">
-                Stok {stockCheck.stockNama} sedang kosong (0 unit)
-              </p>
-              <p className="mt-0.5 text-xs">
-                Tiket tetap dibuat dan otomatis masuk status{" "}
-                <strong>Menunggu Pengadaan</strong> dengan estimasi pengadaan{" "}
-                <strong>
-                  {formatProcurementEstimate(stockCheck.estimasiPengadaan) ??
-                    "bulan depan"}
-                </strong>
-                . SLA dijeda sampai stok tersedia dari pengadaan bulan depan.
-              </p>
-            </>
-          ) : (
-            <p className="text-xs font-semibold">
-              Stok {stockCheck.stockNama} tersedia ({stockCheck.availableCount}{" "}
-              unit) - IT dapat langsung menindaklanjuti tiket ini.
-            </p>
-          )}
-        </div>
+        <p className="rounded-xl border bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--secondary)]">
+          Tim IT memeriksa dulu perangkatnya. Kalau memang perlu diganti atau
+          ditambah barang, IT yang mengurusnya.
+        </p>
       )}
 
       <div>
@@ -519,7 +480,7 @@ export default function TicketForm({
               checked={requestUpgradeRam}
               onChange={(e) => setRequestUpgradeRam(e.target.checked)}
             />
-            Ajukan rekomendasi Upgrade RAM ke GA/Admin sekaligus
+            Minta tim IT mengecek apakah RAM perlu ditambah
           </label>
         </div>
       )}

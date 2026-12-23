@@ -32,6 +32,7 @@ type PendingProcurementTicket = {
   id: string;
   nomor_tiket: string;
   stock_kode: string | null;
+  barang_nama: string | null;
   estimasi_pengadaan: string | null;
   prioritas: string;
   dibuat_pada: string;
@@ -140,7 +141,7 @@ export default function StokClient({
 
       const waitingNotice =
         data.waitingProcurementCount && data.waitingProcurementCount > 0
-          ? ` Ada ${data.waitingProcurementCount} tiket menunggu pengadaan yang kini bisa dikembalikan ke antrian IT.`
+          ? ` Ada ${data.waitingProcurementCount} tiket menunggu pengadaan yang kini bisa dilanjutkan IT.`
           : "";
       const successMsg = `Stok ${data.result?.nama ?? kode} diperbarui menjadi ${data.result?.stok_sesudah ?? "-"} ${data.result?.satuan ?? ""}.${waitingNotice}`;
       setFeedback(successMsg);
@@ -242,25 +243,23 @@ export default function StokClient({
       <ConfirmDialog
         open={Boolean(restoringTarget)}
         title="Kembalikan Tiket ke Antrian IT?"
-        message={`Tiket (${restoringTarget?.label ?? ""}) akan dipindahkan dari Menunggu Pengadaan ke Antrian Baru (SLA dihitung ulang) dan tim IT akan mendapat notifikasi.`}
-        confirmLabel="Kembalikan ke Antrian"
+        message={`Tiket (${restoringTarget?.label ?? ""}) akan dilanjutkan IT yang memegangnya. 1 unit dipesan untuk tiket ini dan IT mendapat notifikasi.`}
+        confirmLabel="Lanjutkan tiket"
         busy={restoreBusy}
         onConfirm={() => void executeRestoreTickets()}
         onCancel={() => setRestoringTarget(null)}
       />
       <section className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 shadow-xs">
         <p className="font-semibold">
-          Alur Otomatis Stok Sparepart &amp; Pengadaan Bulanan
+          Barang keluar setelah IT memeriksa tiket
         </p>
         <p className="mt-1 text-xs text-blue-900">
-          Jika user membuat tiket terkait RAM, Headset, Mouse, Kabel Power, atau
-          Charger Laptop saat masih ada stok bebas, tiket langsung masuk
-          antrian <strong>Baru</strong> dan memesan 1 unit, jadi barang yang
-          sama tidak dijanjikan ke dua tiket. Jika stok bebas{" "}
-          <strong>habis</strong>, tiket otomatis berstatus{" "}
+          Semua tiket diperiksa IT dulu. Kalau IT memutuskan butuh barang dan
+          stoknya ada, 1 unit dipesan untuk tiket itu. Kalau stok bebas habis
+          atau barangnya di luar daftar, tiket menjadi{" "}
           <strong>Menunggu Pengadaan</strong> dengan estimasi{" "}
-          <strong>{nextMonthLabel}</strong> dan SLA dijeda sampai pengadaan
-          tersedia.
+          <strong>{nextMonthLabel}</strong>, GA diminta menyetujui, dan SLA
+          dijeda sampai barang ada.
         </p>
         <p className="mt-1 text-xs text-blue-800">
           Pengisian stok dikelola oleh <strong>GA</strong> (dan sementara ini{" "}
@@ -284,7 +283,7 @@ export default function StokClient({
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 shadow-xs">
           <p className="text-xs font-medium text-red-800">
-            Stok Kosong (Auto-Pengadaan)
+            Stok Kosong
           </p>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-red-900">
             {outOfStockCount}
@@ -427,11 +426,11 @@ export default function StokClient({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-amber-950">
-                Tiket Menunggu Pengadaan Bulan Depan ({pendingTickets.length})
+                Tiket menunggu pengadaan ({pendingTickets.length})
               </h2>
               <p className="text-xs text-amber-900">
-                Jika stok sparepart sudah diisi, gunakan aksi cepat di bawah untuk
-                mengembalikan tiket ke Antrian IT dan memberi notifikasi.
+                Setelah stok diisi, lanjutkan tiketnya dari sini supaya IT
+                mendapat notifikasi.
               </p>
             </div>
           </div>
@@ -459,7 +458,7 @@ export default function StokClient({
                         {t.nomor_tiket}
                       </Link>
                       <span className="text-xs text-[var(--secondary)]">
-                        {catName ?? "-"} ({t.stock_kode ?? "sparepart"})
+                        {catName ?? "-"} ({t.barang_nama ?? t.stock_kode ?? "barang"})
                       </span>
                       {isRestocked && (
                         <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
@@ -485,7 +484,7 @@ export default function StokClient({
                       }
                       className="min-h-8 rounded-lg bg-[#1d4ed8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1e40af]"
                     >
-                      Kembalikan ke Antrian IT
+                      Barang ada, lanjutkan tiket
                     </button>
                   )}
                 </li>

@@ -4,7 +4,7 @@ Prinsip: tidak menambah fitur besar. Gelombang ini membuat sistem **terbukti dip
 
 ## Flow target (yang diperbaiki, bukan diganti)
 
-1. **Pelapor publik** membuka `/lapor` (atau QR/link pendek) → kategori 2 langkah → Cek Mandiri → kirim → menerima token status → bisa berkomentar & menerima kabar via halaman token **tanpa akun** → rating saat selesai. Cabang error: stok kosong → `menunggu_pengadaan`; insiden massal → banner status + tiket induk, bukan 50 tiket duplikat dan bukan kena rate limit.
+1. **Pelapor publik** membuka `/lapor` (atau QR/link pendek) → kategori 2 langkah → Cek Mandiri → kirim → menerima token status → bisa berkomentar & menerima kabar via halaman token **tanpa akun** → rating saat selesai. Cabang error: stok kosong → tetap ke IT dulu, `menunggu_pengadaan` hanya setelah IT memutuskan butuh barang (MIko, 23 Des 2026); insiden massal → banner status + tiket induk, bukan 50 tiket duplikat dan bukan kena rate limit.
 2. **IT** menerima notifikasi di **satu kanal utama yang terbukti dibaca** (kandidat: Telegram) → `/antrian` urut prioritas → ambil tiket → kredensial remote dibuka teraudit → solusi dicatat → promosi Wiki bila layak.
 3. **GA** menyetujui/menolak approval (pengadaan, upgrade RAM) dan mengelola stok.
 4. **Sistem** menjalankan SLA check/auto-close dari **satu pemicu otoritatif**; kegagalan/ keterlambatan pemicu mengirim alarm Telegram ke IT. Laporan kepatuhan SLA hanya dipercaya bila heartbeat cron sehat.

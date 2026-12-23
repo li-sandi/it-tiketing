@@ -11,7 +11,8 @@ describe("tiket-status transitions", () => {
   it("enforces allowed transitions", () => {
     expect(getNextTicketStatuses("baru")).toEqual(["diproses"]);
     expect(getNextTicketStatuses("diproses")).toContain("selesai");
-    expect(getNextTicketStatuses("diproses")).toContain("menunggu_pengadaan");
+    // Pengadaan hanya lewat keputusan barang IT, bukan tombol status.
+    expect(getNextTicketStatuses("diproses")).not.toContain("menunggu_pengadaan");
     expect(getNextTicketStatuses("menunggu_pengadaan")).toEqual(["diproses"]);
     expect(getNextTicketStatuses("selesai")).toEqual([]);
     expect(getNextTicketStatuses("ditutup")).toEqual([]);

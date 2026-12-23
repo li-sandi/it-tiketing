@@ -4,7 +4,6 @@ import TicketForm from "@/components/tiket/TicketForm";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { getActiveCategories } from "@/lib/data/categories";
 import { getActiveSites, getSiteById } from "@/lib/data/sites";
-import { getInventoryStocks } from "@/lib/data/stocks";
 import InsidenBanner from "@/components/tiket/InsidenBanner";
 import { insidenUntukPublik } from "@/lib/insiden-massal";
 import { getInsidenMassal } from "@/lib/settings";
@@ -27,9 +26,8 @@ async function NewTicketFormLoader() {
   if (!profile) redirect("/login");
 
   const isItOrAdmin = profile.peran === "it" || profile.peran === "admin";
-  const [categoriesResult, stocksResult, siteResult] = await Promise.allSettled([
+  const [categoriesResult, siteResult] = await Promise.allSettled([
     getActiveCategories({ includeInternal: isItOrAdmin }),
-    getInventoryStocks(),
     profile.site_id ? getSiteById(profile.site_id) : getActiveSites(),
   ]);
 
@@ -63,7 +61,6 @@ async function NewTicketFormLoader() {
   }
 
   const categories = categoriesResult.value;
-  const stocks = stocksResult.status === "fulfilled" ? stocksResult.value : [];
 
   if (!categories.length) {
     return (
@@ -76,7 +73,6 @@ async function NewTicketFormLoader() {
   return (
     <TicketForm
       categories={categories}
-      stocks={stocks}
       siteId={siteId}
       jumlahUserSite={jumlahUserSite}
     />

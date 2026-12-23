@@ -8,7 +8,7 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 
 - **Pelaporan Publik & Terautentikasi (`/lapor`, `/tiket/baru`):**
   - Pemilihan kategori 2 langkah berbasis kelompok berdasarkan Daily Ticket Report Debito Jogja (`Network & VPN`, `Hardware & Periferal`, `Software & Aplikasi`, `Laptop Lifecycle & Performa`, `Akses & Keamanan`, serta `Internal IT` khusus IT/Admin).
-  - Pengecekan stok sparepart langsung pada kategori terkait (`RAM`, `Headset`, `Mouse`, `Kabel Power`, `Charger Laptop`): jika stok > 0 langsung masuk antrian tindakan; jika stok = 0 otomatis masuk status `menunggu_pengadaan` dengan estimasi pengadaan tanggal 1 bulan depan (WIB).
+  - Semua tiket diperiksa IT dulu; IT yang memutuskan butuh sparepart/aset (`RAM`, `Headset`, `Mouse`, `Kabel Power`, `Charger Laptop`): jika stok ada, 1 unit dipesan; jika kosong, status `menunggu_pengadaan` + persetujuan GA dengan estimasi tanggal 1 bulan depan (WIB).
   - Auto-select site tunggal (`Debito Jogja`), auto-fill ID AnyDesk & UltraViewer berdasarkan nomor aset, kolom password terenkripsi AES-256-GCM (sementara), serta input foto/screenshot layar AnyDesk/UltraViewer.
   - Deteksi perangkat RAM ≤4 GB dari inventaris aset dengan opsi rekomendasi Upgrade RAM.
   - Cek Mandiri (Wiki/SOP + opsional Gemini RAG) sebelum tiket dikirim.

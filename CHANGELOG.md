@@ -4,6 +4,22 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-23] — Semua tiket ke IT dulu, IT yang memutuskan butuh barang
+
+- Permintaan MIko: laporan headset sering cukup diberi USB to jack, jadi ganti headset/aset, tambah RAM, dan sejenisnya diputuskan IT setelah memeriksa.
+- Migrasi `0045_it_putuskan_barang.sql` (**terapkan sebelum deploy app**):
+  - tiket baru selalu `baru`, tanpa reservasi stok dan tanpa approval, walaupun stok kosong atau kategorinya `butuh_approval`; `categories.stock_kode` kini hanya saran barang;
+  - RPC service-role `putuskan_barang_tiket` (pesan stok, atau pengadaan + approval GA) dan `batal_barang_tiket`; kolom `tickets.barang_*`; event `barang`;
+  - stok keluar untuk tiket ditolak sebelum IT memutuskan atau selama GA belum menyetujui;
+  - tiket yang barangnya datang kembali ke IT pemegangnya (`diproses`), bukan ke antrian;
+  - tiket berjalan yang barangnya belum keluar dikembalikan ke keputusan IT.
+- `BarangPanel` di halaman tiket menggantikan tombol "Ubah ke Menunggu pengadaan". Mengambil tiket tidak lagi ditahan approval atau stok.
+- Penolakan GA tidak lagi menutup tiket: tiket kembali ke IT untuk solusi lain.
+- Centang RAM di form lapor hanya permintaan pengecekan ke IT. Form lapor tidak lagi menampilkan jumlah stok.
+- Tes: `supabase/tests/reservasi_stok.sql` ditulis ulang untuk alur ini, `actions.test.ts` (+2).
+
+---
+
 ## [2026-12-23] — Tiket yang pulih dari menunggu pengadaan bisa diambil lagi
 
 - Bug live (TKT-20261223-0010): tiket yang dibuat saat stok kosong diberi `approval_status = 'menunggu'` untuk persetujuan pembelian. Setelah stok diisi dan tiket dikembalikan ke antrian, status itu tetap `menunggu` walaupun kategorinya tidak butuh approval, sehingga tombol **Ambil** ditolak dengan "masih menunggu persetujuan GA/Admin" (gerbang dari PR 11).

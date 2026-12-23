@@ -8,7 +8,6 @@ import { getActiveCategories } from "@/lib/data/categories";
 import { queueHeadline } from "@/lib/antrian-publik";
 import { getPublicQueueSummary } from "@/lib/data/queue-summary";
 import { getActiveSites } from "@/lib/data/sites";
-import { getInventoryStocks } from "@/lib/data/stocks";
 import InsidenBanner from "@/components/tiket/InsidenBanner";
 import { insidenUntukPublik } from "@/lib/insiden-massal";
 import { getInsidenMassal } from "@/lib/settings";
@@ -42,11 +41,10 @@ function FormUnavailable() {
 }
 
 async function PublicReportFormLoader() {
-  const [categoriesResult, sitesResult, stocksResult, queueResult] =
+  const [categoriesResult, sitesResult, queueResult] =
     await Promise.allSettled([
       getActiveCategories({ includeInternal: false }),
       getActiveSites(),
-      getInventoryStocks(),
       getPublicQueueSummary(),
     ]);
 
@@ -65,7 +63,6 @@ async function PublicReportFormLoader() {
 
   const categories = categoriesResult.value;
   const sites = sitesResult.value;
-  const stocks = stocksResult.status === "fulfilled" ? stocksResult.value : [];
   const queueStatus =
     queueResult.status === "fulfilled" ? queueHeadline(queueResult.value) : null;
 
@@ -78,7 +75,6 @@ async function PublicReportFormLoader() {
     <PublicTicketForm
       categories={categories}
       sites={sites}
-      stocks={stocks}
       queueStatus={queueStatus}
       turnstileSiteKey={getTurnstileSiteKey()}
     />
