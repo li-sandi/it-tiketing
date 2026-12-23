@@ -86,6 +86,10 @@ select pg_temp.cek('stok jadi 0', (select jumlah_stok from public.inventory_stoc
 select public.adjust_inventory_stock('uji_res', 1, 'masuk', null, 'datang', 'aaaaaaaa-0000-4000-8000-0000000000a2');
 select pg_temp.cek('pulihkan hanya 1 tiket (tiket 2, terlama)',
   (select array_agg(id) from public.pulihkan_tiket_pengadaan('uji_res', null)) = array['dddddddd-0000-4000-8000-000000000002'::uuid]);
+select pg_temp.cek('tiket 2 (kategori tanpa approval) tidak lagi menunggu persetujuan',
+  (select approval_status from public.tickets where id = 'dddddddd-0000-4000-8000-000000000002') = 'tidak_perlu');
+select pg_temp.cek('tiket 3 tetap menunggu persetujuan pembelian',
+  (select approval_status from public.tickets where id = 'dddddddd-0000-4000-8000-000000000003') = 'menunggu');
 select pg_temp.cek('tiket 3 tetap menunggu pengadaan',
   (select status from public.tickets where id = 'dddddddd-0000-4000-8000-000000000003') = 'menunggu_pengadaan');
 select pg_temp.cek('tiket 2 punya reservasi aktif',
@@ -97,6 +101,23 @@ select pg_temp.cek('reservasi tiket 2 dilepas',
   (select status from public.stock_reservations where ticket_id = 'dddddddd-0000-4000-8000-000000000002') = 'dilepas');
 select pg_temp.cek('tiket 3 sekarang bisa dipulihkan',
   (select count(*) from public.pulihkan_tiket_pengadaan('uji_res', null)) = 1);
+
+-- Keputusan GA yang sudah diambil tidak diubah saat tiket dipulihkan.
+update public.tickets set approval_status = 'disetujui' where id = 'dddddddd-0000-4000-8000-000000000003';
+select pg_temp.cek('persetujuan GA tetap disetujui setelah pulih',
+  (select approval_status from public.tickets where id = 'dddddddd-0000-4000-8000-000000000003') = 'disetujui');
+
+-- Kategori yang memang butuh approval tetap menunggu persetujuan setelah pulih.
+update public.categories set butuh_approval = true where id = 'cccccccc-0000-4000-8000-0000000000c1';
+select public.adjust_inventory_stock('uji_res', 1, 'masuk', null, 'datang lagi', 'aaaaaaaa-0000-4000-8000-0000000000a2');
+select pg_temp.cek('tiket 4 menunggu pengadaan',
+  pg_temp.tiket_baru('dddddddd-0000-4000-8000-000000000004') in ('baru', 'menunggu_pengadaan'));
+update public.tickets set status = 'menunggu_pengadaan' where id = 'dddddddd-0000-4000-8000-000000000004' and status = 'baru';
+update public.tickets set approval_status = 'menunggu' where id = 'dddddddd-0000-4000-8000-000000000004';
+update public.stock_reservations set status = 'dilepas' where ticket_id = 'dddddddd-0000-4000-8000-000000000004';
+update public.tickets set status = 'baru' where id = 'dddddddd-0000-4000-8000-000000000004';
+select pg_temp.cek('kategori butuh approval tetap menunggu setelah pulih',
+  (select approval_status from public.tickets where id = 'dddddddd-0000-4000-8000-000000000004') = 'menunggu');
 
 -- Peran login tidak bisa menulis reservasi langsung.
 set local role authenticated;

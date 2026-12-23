@@ -4,6 +4,14 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-23] — Tiket yang pulih dari menunggu pengadaan bisa diambil lagi
+
+- Bug live (TKT-20261223-0010): tiket yang dibuat saat stok kosong diberi `approval_status = 'menunggu'` untuk persetujuan pembelian. Setelah stok diisi dan tiket dikembalikan ke antrian, status itu tetap `menunggu` walaupun kategorinya tidak butuh approval, sehingga tombol **Ambil** ditolak dengan "masih menunggu persetujuan GA/Admin" (gerbang dari PR 11).
+- Migrasi `0044_tiket_pulih_tanpa_approval_pengadaan.sql`: trigger `cek_stok_keluar_pengadaan` menghitung ulang `approval_status` saat tiket keluar dari `menunggu_pengadaan` (jadi `tidak_perlu` bila kategori tidak butuh approval dan tidak ada rekomendasi upgrade RAM). Keputusan GA yang sudah diambil tidak diubah. Tiket terbuka yang sudah tersangkut ikut dibetulkan.
+- `supabase/tests/reservasi_stok.sql`: +4 uji (gagal tanpa perbaikan, lolos dengan perbaikan).
+
+---
+
 ## [2026-12-23] — Mode gangguan massal (F2-4, audit 8 Des)
 
 - IT/admin bisa menjadikan satu tiket **induk gangguan massal** dari halaman tiket (`InsidenMassalPanel`, `POST/DELETE /api/insiden-massal`). Status disimpan di `settings.insiden_massal`, tanpa tabel baru. Nyala dan mati dicatat di log admin.
