@@ -17,6 +17,21 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-23] — Reservasi stok sparepart (audit 8 Des, "stok tidak direservasi")
+
+- `supabase/migrations/0042_reservasi_stok.sql`:
+  - tabel `stock_reservations` (1 tiket = 1 unit; status `aktif`/`dipakai`/`dilepas`), hanya bisa dibaca GA/IT/admin dan ditulis lewat fungsi server;
+  - tiket baru, klaim tiket menunggu pengadaan, dan pemulihan antrian memakai **stok bebas** (stok dikurangi reservasi aktif) dengan baris stok dikunci;
+  - stok keluar tanpa reservasi tidak boleh memakan barang yang sudah dipesan tiket lain; stok keluar untuk tiket mengubah reservasinya jadi `dipakai`;
+  - tiket selesai/ditutup tanpa memakai barang melepas reservasinya;
+  - RPC `pulihkan_tiket_pengadaan` (service role) memulihkan tiket terlama dulu, sebanyak stok bebas.
+- `app/api/stok/restore-tickets`: memakai RPC di atas, tidak lagi memulihkan semua tiket sekaligus.
+- `lib/stok.ts` (`stokBebas`), `lib/data/stocks.ts`, `StokClient`: halaman stok menampilkan "Dipesan tiket" dan "Bebas"; status kosong/menipis memakai stok bebas.
+- `POST /api/tiket` dan `/api/tiket/publik`: cache stok disegarkan setelah tiket bersparepart dibuat.
+- Tes: `supabase/tests/reservasi_stok.sql` (16 uji, ikut CI), `stok.test.ts` (+2), mock `tier5-adversarial` disesuaikan.
+
+---
+
 ## [2026-12-15] — Ketepatan SLA dan laporan mingguan (audit 8 Des, "Kebenaran SLA & data")
 
 - `supabase/migrations/0041_sla_level_dedup_honest_metrics.sql`:

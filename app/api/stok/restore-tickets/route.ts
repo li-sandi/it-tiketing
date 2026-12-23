@@ -103,21 +103,11 @@ export async function POST(request: Request) {
     );
   }
 
-  let targetQuery = admin
-    .from("tickets")
-    .update({
-      status: "baru",
-      estimasi_pengadaan: null,
-    })
-    .eq("status", "menunggu_pengadaan")
-    .eq("stock_kode", stockKode);
-
-  if (rawTicketIds && rawTicketIds.length > 0) {
-    targetQuery = targetQuery.in("id", rawTicketIds);
-  }
-
-  const { data: restoredTickets, error: updateError } = await targetQuery.select(
-    "id, nomor_tiket, it_id",
+  // Dipulihkan sebanyak stok bebas (stok dikurangi yang sudah dipesan),
+  // tiket terlama dulu. Tiap tiket yang dipulihkan langsung memesan 1 unit.
+  const { data: restoredTickets, error: updateError } = await admin.rpc(
+    "pulihkan_tiket_pengadaan",
+    { p_kode: stockKode, p_ticket_ids: rawTicketIds },
   );
 
   if (updateError) {
@@ -127,13 +117,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const restored = restoredTickets ?? [];
+  const restored = (restoredTickets ?? []) as {
+    id: string;
+    nomor_tiket: string;
+    it_id: string | null;
+  }[];
   if (restored.length === 0) {
     if (rawTicketIds && rawTicketIds.length > 0) {
       return NextResponse.json(
         {
           error:
-            "Tidak ada tiket menunggu pengadaan yang sesuai untuk dikembalikan.",
+            "Tidak ada tiket yang bisa dikembalikan. Stok bebas sudah habis dipesan tiket lain, atau tiket sudah tidak menunggu pengadaan.",
           skippedIds: rawTicketIds,
         },
         { status: 409, headers: NO_STORE },

@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
@@ -184,13 +185,16 @@ export async function POST(request: Request) {
       penanganan,
       rekomendasi_upgrade_ram: rekomendasiUpgradeRam,
     })
-    .select("id, status")
+    .select("id, status, stock_kode")
     .single();
 
   if (insertError || !ticket) {
     console.error("Gagal membuat tiket login:", insertError?.message ?? "Respons tiket kosong.");
     return jsonError("Gagal membuat tiket. Silakan coba lagi.", 500);
   }
+
+  // Tiket bersparepart memesan stok; angka stok bebas di halaman lain ikut berubah.
+  if (ticket.stock_kode) revalidateTag("stocks", { expire: 0 });
 
   // Bagian dari gangguan massal: gabung ke tiket induk yang sedang ditangani.
   const insiden = await getInsidenMassal();
