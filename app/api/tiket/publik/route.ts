@@ -9,7 +9,9 @@ import {
   checkPublicTicketRateLimit,
   resolveRateLimitNumbers,
 } from "@/lib/rate-limit";
-import { getRateLimitSetting } from "@/lib/settings";
+import { laporanCocokInsiden } from "@/lib/insiden-massal";
+import { gabungkanKeInsiden } from "@/lib/insiden-massal-server";
+import { getInsidenMassal, getRateLimitSetting } from "@/lib/settings";
 import { prosesNotifikasiTiketBaru } from "@/lib/sleman";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeIlikePattern } from "@/lib/ilike";
@@ -63,7 +65,7 @@ async function rollbackTicket(
 
 async function enforcePublicRateLimit(params: {
   ip: string;
-  bucket: "general";
+  bucket: "general" | "insiden";
   limit: number;
   windowMinutes: number;
 }): Promise<NextResponse | null> {
@@ -262,6 +264,7 @@ export async function POST(request: Request) {
     { data: category, error: categoryError },
     { data: site, error: siteError },
     rateLimitSetting,
+    insiden,
   ] = await Promise.all([
     admin
       .from("categories")
@@ -278,6 +281,7 @@ export async function POST(request: Request) {
       .eq("id", siteId)
       .maybeSingle(),
     getRateLimitSetting(),
+    getInsidenMassal(),
   ]);
 
   if (categoryError) {
@@ -330,10 +334,14 @@ export async function POST(request: Request) {
     emergencyLimit: rateLimitSetting.emergency_limit,
     windowMinutes: rateLimitSetting.window_minutes,
   });
+  // Saat gangguan massal, laporan untuk gangguan itu memakai kuota darurat:
+  // satu kantor di balik satu IP tidak boleh terblokir saat semua melapor.
+  // Laporannya digabung ke tiket induk, jadi tidak membanjiri antrian IT.
+  const bagianInsiden = laporanCocokInsiden(insiden, { categoryId, siteId });
   const rateLimited = await enforcePublicRateLimit({
     ip,
-    bucket: "general",
-    limit: limits.publicLimit,
+    bucket: bagianInsiden ? "insiden" : "general",
+    limit: bagianInsiden ? limits.emergencyLimit : limits.publicLimit,
     windowMinutes: limits.windowMinutes,
   });
   if (rateLimited) return rateLimited;
@@ -546,7 +554,15 @@ export async function POST(request: Request) {
     }
   }
 
-  const { warnings, kunjungan } = await prosesNotifikasiTiketBaru(ticket.id);
+  // Bagian dari gangguan massal: gabung ke tiket induk, tanpa notifikasi
+  // tiket baru ke IT (IT sudah menangani induknya).
+  const digabungKe = bagianInsiden
+    ? await gabungkanKeInsiden(admin, insiden, ticket.id)
+    : null;
+
+  const { warnings, kunjungan } = digabungKe
+    ? { warnings: [] as string[], kunjungan: null }
+    : await prosesNotifikasiTiketBaru(ticket.id);
   if (warnings.length) {
     console.error("Notifikasi tiket publik gagal:", warnings.join("; "));
   }
@@ -563,6 +579,7 @@ export async function POST(request: Request) {
       token: accessToken,
       kunjungan,
       warnings,
+      digabungKe,
     },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );

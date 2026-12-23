@@ -30,7 +30,9 @@ async function AntrianContent() {
   let queueQuery = supabase
     .from("tickets")
     .select(ticketFields)
-    .eq("status", "baru");
+    .eq("status", "baru")
+    // Tiket yang digabung (mis. laporan gangguan massal) ditangani lewat induknya.
+    .is("digabung_ke_id", null);
   if (profile.peran === "it") {
     queueQuery = queueQuery.is("it_id", null);
   }

@@ -58,6 +58,8 @@ async function loadDueTickets(
         "id, nomor_tiket, prioritas, status, it_id, site_id, deskripsi, sla_respon_batas, sla_resolusi_batas",
       )
       .in("status", [...ACTIVE_STATUSES])
+      // Tiket yang digabung ikut tiket induknya; pengingat cukup untuk induk.
+      .is("digabung_ke_id", null)
       .or(`sla_respon_batas.lte.${horizon},sla_resolusi_batas.lte.${horizon}`)
       .order("id")
       .range(from, from + PAGE_SIZE - 1);

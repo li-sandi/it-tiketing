@@ -5,6 +5,7 @@ import ApprovalActions from "@/components/tiket/ApprovalActions";
 import AttachmentGallery from "@/components/tiket/AttachmentGallery";
 import CreatorTicketActions from "@/components/tiket/CreatorTicketActions";
 import HandoverForm from "@/components/tiket/HandoverForm";
+import InsidenMassalPanel from "@/components/tiket/InsidenMassalPanel";
 import MergeTicketPanel from "@/components/tiket/MergeTicketPanel";
 import PromoteWikiButton from "@/components/tiket/PromoteWikiButton";
 import RemoteCredentialPanel from "@/components/tiket/RemoteCredentialPanel";
@@ -18,6 +19,7 @@ import MarkdownSteps from "@/components/ui/MarkdownSteps";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { getCategoryById } from "@/lib/data/categories";
 import { getSiteById } from "@/lib/data/sites";
+import { getInsidenMassal } from "@/lib/settings";
 import { getStockByKode } from "@/lib/data/stocks";
 import { getWikiArticles } from "@/lib/data/wiki";
 import { formatProcurementEstimate } from "@/lib/stok";
@@ -241,6 +243,19 @@ async function TicketRemotePanel({ ticketId }: { ticketId: string }) {
       ticketId={ticketId}
       initialCount={remoteCount ?? 0}
       remotePhotoCount={remotePhotoCount ?? 0}
+    />
+  );
+}
+
+async function TicketInsidenPanel({ ticketId }: { ticketId: string }) {
+  const insiden = await getInsidenMassal();
+  return (
+    <InsidenMassalPanel
+      ticketId={ticketId}
+      adalahInduk={insiden.aktif && insiden.induk_id === ticketId}
+      adaInsidenLain={insiden.aktif && insiden.induk_id !== ticketId}
+      judulAktif={insiden.aktif ? insiden.judul : null}
+      dimulaiPada={insiden.dimulai_pada}
     />
   );
 }
@@ -767,6 +782,12 @@ async function TicketDetailCore({
           }
         >
           <TicketRemotePanel ticketId={ticket.id} />
+        </Suspense>
+      )}
+
+      {canMerge && (role === "it" || role === "admin") && (
+        <Suspense fallback={null}>
+          <TicketInsidenPanel ticketId={ticket.id} />
         </Suspense>
       )}
 

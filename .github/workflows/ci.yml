@@ -55,6 +55,11 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             -q -v ON_ERROR_STOP=1 -f supabase/tests/postgrest_lockdown.sql
 
+      - name: Run mass incident tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            -q -v ON_ERROR_STOP=1 -f supabase/tests/insiden_massal.sql
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

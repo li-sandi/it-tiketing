@@ -4,6 +4,19 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-23] — Mode gangguan massal (F2-4, audit 8 Des)
+
+- IT/admin bisa menjadikan satu tiket **induk gangguan massal** dari halaman tiket (`InsidenMassalPanel`, `POST/DELETE /api/insiden-massal`). Status disimpan di `settings.insiden_massal`, tanpa tabel baru. Nyala dan mati dicatat di log admin.
+- Selama aktif:
+  - `/lapor` dan Buat Tiket menampilkan banner dengan tombol **"Saya juga terdampak"** (`POST /api/insiden-massal/terdampak`, menambah jumlah terdampak di tiket induk lewat RPC `tambah_terdampak_insiden`, batas longgar 500/15 menit per IP karena satu kantor bisa memakai satu IP);
+  - laporan baru dengan kategori dan site yang sama otomatis **digabung** ke tiket induk dan tidak memicu notifikasi tiket baru;
+  - laporan publik untuk gangguan itu memakai **kuota darurat** (bucket `insiden`), bukan kuota biasa per IP.
+- Tiket yang sudah digabung tidak lagi muncul di antrian Baru, di angka badge Antrian IT, maupun di pengingat SLA (cukup tiket induknya). Ini juga berlaku untuk penggabungan manual.
+- `supabase/migrations/0043_insiden_massal.sql`: RPC service-role saja + baris setting awal (nonaktif).
+- Tes: `lib/__tests__/insiden-massal.test.ts` (7), `public-abuse-guards.test.ts` (+1), `supabase/tests/insiden_massal.sql` (4, ikut CI).
+
+---
+
 ## [2026-12-15] — Ketepatan SLA dan laporan mingguan (audit 8 Des, "Kebenaran SLA & data")
 
 - `supabase/migrations/0041_sla_level_dedup_honest_metrics.sql`:

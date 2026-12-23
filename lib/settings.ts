@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { KUNCI_INSIDEN_MASSAL, normalisasiInsiden } from "@/lib/insiden-massal";
 
 export type FeatureFlags = {
   sleman_routing_enabled: boolean;
@@ -104,4 +105,9 @@ export function getRateLimitSetting() {
 
 export function getWeeklyReportSetting() {
   return getSetting<WeeklyReportSetting>("weekly_report", DEFAULT_WEEKLY_REPORT);
+}
+
+export async function getInsidenMassal() {
+  const raw = await getSetting<Record<string, unknown>>(KUNCI_INSIDEN_MASSAL, {});
+  return normalisasiInsiden(raw);
 }

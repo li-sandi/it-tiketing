@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { checkSameOrigin } from "@/lib/csrf";
 import { hitungPrioritas, parseAturanKenaikan, type Prioritas } from "@/lib/prioritas";
+import { laporanCocokInsiden } from "@/lib/insiden-massal";
+import { gabungkanKeInsiden } from "@/lib/insiden-massal-server";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
+import { getInsidenMassal } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -189,8 +192,14 @@ export async function POST(request: Request) {
     return jsonError("Gagal membuat tiket. Silakan coba lagi.", 500);
   }
 
+  // Bagian dari gangguan massal: gabung ke tiket induk yang sedang ditangani.
+  const insiden = await getInsidenMassal();
+  const digabungKe = laporanCocokInsiden(insiden, { categoryId: category.id, siteId: site.id })
+    ? await gabungkanKeInsiden(admin, insiden, ticket.id)
+    : null;
+
   return NextResponse.json(
-    { id: ticket.id, status: ticket.status },
+    { id: ticket.id, status: ticket.status, digabungKe },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }
