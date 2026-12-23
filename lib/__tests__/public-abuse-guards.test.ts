@@ -5,7 +5,11 @@ const {
   checkEndpointRateLimitMock,
   createAdminClientMock,
   getFeatureFlagsMock,
+  getInsidenMassalMock,
+  notifTiketDigabungMock,
 } = vi.hoisted(() => ({
+  getInsidenMassalMock: vi.fn(),
+  notifTiketDigabungMock: vi.fn(),
   checkPublicTicketRateLimitMock: vi.fn(),
   checkEndpointRateLimitMock: vi.fn(),
   createAdminClientMock: vi.fn(),
@@ -27,6 +31,7 @@ vi.mock("@/lib/rate-limit", () => ({
 
 vi.mock("@/lib/settings", () => ({
   getFeatureFlags: getFeatureFlagsMock,
+  getInsidenMassal: getInsidenMassalMock,
   getRateLimitSetting: vi.fn(async () => ({
     public_limit: 20,
     emergency_limit: 100,
@@ -36,6 +41,10 @@ vi.mock("@/lib/settings", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: createAdminClientMock,
+}));
+
+vi.mock("@/lib/notifikasi", () => ({
+  notifTiketDigabung: notifTiketDigabungMock,
 }));
 
 vi.mock("@/lib/sleman", () => ({
@@ -67,9 +76,12 @@ function chain(result: TableResult, onInsert?: (row: unknown) => void) {
   return builder;
 }
 
+const rpcMock = vi.fn(async () => ({ data: 1, error: null }));
+
 function mockAdmin(options: { siteUsers: number; threshold: number }) {
   const inserted: Array<Record<string, unknown>> = [];
   createAdminClientMock.mockReturnValue({
+    rpc: rpcMock,
     from: vi.fn((table: string) => {
       if (table === "categories") {
         return chain({
@@ -172,6 +184,40 @@ describe("getClientIp", () => {
 describe("public ticket P0 escalation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getInsidenMassalMock.mockResolvedValue({ aktif: false });
+    notifTiketDigabungMock.mockResolvedValue(undefined);
+  });
+
+  it("gangguan massal: laporan yang cocok memakai kuota darurat dan digabung ke tiket induk", async () => {
+    getInsidenMassalMock.mockResolvedValue({
+      aktif: true,
+      induk_id: "44444444-4444-4444-8444-444444444444",
+      nomor_induk: "IT-INDUK",
+      judul: "Internet kantor mati",
+      category_id: CATEGORY_ID,
+      site_id: SITE_ID,
+      diaktifkan_oleh: "55555555-5555-4555-8555-555555555555",
+      dimulai_pada: "2026-12-23T02:00:00.000Z",
+    });
+    mockAdmin({ siteUsers: 50, threshold: 200 });
+    checkPublicTicketRateLimitMock.mockResolvedValue(allowed);
+
+    const res = await publicTicketPost(publicRequest("1"));
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.digabungKe).toBe("IT-INDUK");
+    expect(checkPublicTicketRateLimitMock).toHaveBeenNthCalledWith(1, {
+      ip: "203.0.113.9",
+      bucket: "insiden",
+      limit: 100,
+      windowMinutes: 15,
+    });
+    expect(rpcMock).toHaveBeenCalledWith("merge_tickets", {
+      p_parent_id: "44444444-4444-4444-8444-444444444444",
+      p_child_ids: ["33333333-3333-4333-8333-333333333333"],
+      p_actor_id: "55555555-5555-4555-8555-555555555555",
+    });
   });
 
   it("always charges the general quota and caps P0 claims in their own bucket", async () => {

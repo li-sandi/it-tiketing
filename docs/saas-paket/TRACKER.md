@@ -28,7 +28,10 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
         uji lokal. **Belum live**: butuh 4 secret di Supabase Vault dan deploy app.
   - [ ] Anti-banjir publik Turnstile (F2-3): setengah jadi, disimpan di `git stash`
         lokal laptop ("WIP F2-3 Turnstile"), belum di-commit.
-  - [ ] Insiden massal (F2-4) + hitung prioritas tiket user login di server — belum mulai.
+  - [ ] Insiden massal (F2-4): dibangun 23 Des 2026 di PR #15 (banner + "Saya juga terdampak",
+        laporan sama digabung otomatis ke tiket induk, kuota darurat per IP). Bukti: 25 laporan
+        serentak dari satu IP lolos dan tergabung. **Belum live**: tunggu merge + migrasi 0043.
+  - [x] Hitung prioritas tiket user login di server: `POST /api/tiket` (PR #8, live 16 Des 2026).
 - [ ] F3 Komentar token publik + kanal notifikasi dipangkas jadi terbukti dibaca
   - Usulan (15 Des 2026, MIko): kabar ke pelapor terutama lewat **DingTalk**. Sekarang
     kabar otomatis hanya lewat email (kalau kontak berisi email). Integrasi DingTalk belum
@@ -40,6 +43,8 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
       diterapkan sebelum app di-deploy.
 - [ ] F4 Kepemilikan/alur putus/fitur dari data: approval bergerak,
       reopen/serah-terima, stok alarm/reservasi, restore drill, QR ruangan
+  - Approval, buka ulang, serah-terima, alarm stok: live 16 Des 2026 (PR #11). Restore drill
+    lokal lolos (PR #12, `docs/BACKUP.md`). Reservasi stok: PR #14, belum live (migrasi 0042).
 - [ ] F5 Super app IT+GA Terban — hanya sesudah F0–F4 terbukti + PRD sendiri
 
 ## Dibekukan (menunggu putusan Liandi)

@@ -69,6 +69,7 @@ async function loadNavBadges(role: string) {
             .select("id", { count: "exact", head: true })
             .eq("status", "baru")
             .is("it_id", null)
+            .is("digabung_ke_id", null)
         : Promise.resolve({ count: 0 }),
       supabase
         .from("tickets")

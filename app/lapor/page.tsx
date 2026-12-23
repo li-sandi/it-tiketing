@@ -9,6 +9,10 @@ import { queueHeadline } from "@/lib/antrian-publik";
 import { getPublicQueueSummary } from "@/lib/data/queue-summary";
 import { getActiveSites } from "@/lib/data/sites";
 import { getInventoryStocks } from "@/lib/data/stocks";
+import InsidenBanner from "@/components/tiket/InsidenBanner";
+import { insidenUntukPublik } from "@/lib/insiden-massal";
+import { getInsidenMassal } from "@/lib/settings";
+
 
 function LaporFormSkeleton() {
   return (
@@ -81,6 +85,11 @@ async function PublicReportFormLoader() {
   );
 }
 
+async function InsidenBannerLoader() {
+  const insiden = insidenUntukPublik(await getInsidenMassal());
+  return insiden ? <InsidenBanner insiden={insiden} /> : null;
+}
+
 export default function PublicReportPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
@@ -103,6 +112,10 @@ export default function PublicReportPage() {
               khusus untuk memantau perkembangan penanganan.
             </p>
           </div>
+
+          <Suspense fallback={null}>
+            <InsidenBannerLoader />
+          </Suspense>
 
           <Suspense fallback={null}>
             <ItQueueSummary />

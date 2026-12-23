@@ -5,6 +5,10 @@ import { getCurrentUserProfile } from "@/lib/auth";
 import { getActiveCategories } from "@/lib/data/categories";
 import { getActiveSites, getSiteById } from "@/lib/data/sites";
 import { getInventoryStocks } from "@/lib/data/stocks";
+import InsidenBanner from "@/components/tiket/InsidenBanner";
+import { insidenUntukPublik } from "@/lib/insiden-massal";
+import { getInsidenMassal } from "@/lib/settings";
+
 
 function NewTicketFormSkeleton() {
   return (
@@ -79,9 +83,17 @@ async function NewTicketFormLoader() {
   );
 }
 
+async function InsidenBannerLoader() {
+  const insiden = insidenUntukPublik(await getInsidenMassal());
+  return insiden ? <InsidenBanner insiden={insiden} /> : null;
+}
+
 export default function NewTicketPage() {
   return (
     <div className="mx-auto w-full max-w-3xl rounded-xl border bg-[var(--surface)] p-5 shadow-xs sm:p-7">
+      <Suspense fallback={null}>
+        <InsidenBannerLoader />
+      </Suspense>
       <Suspense fallback={<NewTicketFormSkeleton />}>
         <NewTicketFormLoader />
       </Suspense>

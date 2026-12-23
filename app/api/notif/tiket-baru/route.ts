@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
-    .select("id, status, dibuat_pada")
+    .select("id, status, dibuat_pada, digabung_ke_id")
     .eq("id", body.ticketId)
     .eq("pembuat_id", user.id)
     .maybeSingle();
@@ -67,6 +67,15 @@ export async function POST(request: Request) {
     return jsonError(
       "Notifikasi hanya dapat dipicu untuk tiket baru yang baru dibuat.",
       409,
+    );
+  }
+
+  // Laporan gangguan massal sudah digabung ke tiket induk yang sedang
+  // ditangani; tidak perlu memberi tahu IT lagi untuk tiap laporan.
+  if (ticket.digabung_ke_id) {
+    return NextResponse.json(
+      { ok: true, kunjungan: null, digabung: true },
+      { headers: NO_STORE_HEADERS },
     );
   }
 

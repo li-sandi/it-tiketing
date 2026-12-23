@@ -70,7 +70,7 @@ const upstashLimiters = new Map<string, Ratelimit>();
 
 export async function checkPublicTicketRateLimit(params: {
   ip: string;
-  bucket: "general" | "p0-claim";
+  bucket: "general" | "p0-claim" | "insiden";
   limit: number;
   windowMinutes: number;
 }): Promise<LimitOutcome> {
