@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { encryptSecret } from "@/lib/crypto";
@@ -424,6 +425,9 @@ export async function POST(request: Request) {
     );
     return jsonError("Gagal membuat tiket. Silakan coba lagi.", 500);
   }
+
+  // Tiket bersparepart memesan stok; angka stok bebas di halaman lain ikut berubah.
+  if (ticket.stock_kode) revalidateTag("stocks", { expire: 0 });
 
   const uploadedPaths: string[] = [];
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();

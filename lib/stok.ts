@@ -7,7 +7,19 @@ export type InventoryStockItem = {
   stok_minimum: number;
   catatan: string | null;
   updated_at?: string;
+  /** Unit yang sedang dipesan tiket terbuka (reservasi aktif). */
+  jumlah_dipesan?: number;
 };
+
+/**
+ * Stok yang masih bebas dijanjikan ke tiket baru: stok fisik dikurangi
+ * unit yang sudah dipesan tiket lain. Tidak pernah negatif.
+ */
+export function stokBebas(
+  item: Pick<InventoryStockItem, "jumlah_stok" | "jumlah_dipesan">,
+): number {
+  return Math.max(0, item.jumlah_stok - (item.jumlah_dipesan ?? 0));
+}
 
 export type StockAvailabilityStatus = "tersedia" | "menipis" | "habis";
 
@@ -68,7 +80,10 @@ export function formatProcurementEstimate(dateValue: string | null | undefined):
  */
 export function resolveInitialTicketStockState(
   stockKode: string | null | undefined,
-  stocksByKode: Record<string, Pick<InventoryStockItem, "jumlah_stok" | "nama">>,
+  stocksByKode: Record<
+    string,
+    Pick<InventoryStockItem, "jumlah_stok" | "nama" | "jumlah_dipesan">
+  >,
   now: Date = new Date(),
 ): {
   needsProcurement: boolean;
@@ -88,7 +103,7 @@ export function resolveInitialTicketStockState(
   }
 
   const entry = stocksByKode[stockKode];
-  const available = entry ? entry.jumlah_stok : 0;
+  const available = entry ? stokBebas(entry) : 0;
   const stockNama = entry?.nama ?? stockKode;
 
   if (available <= 0) {

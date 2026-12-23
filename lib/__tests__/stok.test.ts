@@ -4,6 +4,7 @@ import {
   formatProcurementEstimate,
   getNextMonthProcurementDate,
   resolveInitialTicketStockState,
+  stokBebas,
 } from "@/lib/stok";
 
 describe("stok helper & auto-procurement", () => {
@@ -61,5 +62,21 @@ describe("stok helper & auto-procurement", () => {
     const unlinked = resolveInitialTicketStockState(null, stocks);
     expect(unlinked.needsProcurement).toBe(false);
     expect(unlinked.status).toBe("baru");
+  });
+});
+
+describe("stokBebas dan reservasi", () => {
+  it("mengurangi stok dengan unit yang sudah dipesan, tidak pernah negatif", () => {
+    expect(stokBebas({ jumlah_stok: 3, jumlah_dipesan: 1 })).toBe(2);
+    expect(stokBebas({ jumlah_stok: 1, jumlah_dipesan: 2 })).toBe(0);
+    expect(stokBebas({ jumlah_stok: 2 })).toBe(2);
+  });
+
+  it("tiket baru menunggu pengadaan kalau stok fisik ada tapi semuanya sudah dipesan", () => {
+    const hasil = resolveInitialTicketStockState("ram", {
+      ram: { jumlah_stok: 1, jumlah_dipesan: 1, nama: "RAM" },
+    });
+    expect(hasil.status).toBe("menunggu_pengadaan");
+    expect(hasil.availableCount).toBe(0);
   });
 });
