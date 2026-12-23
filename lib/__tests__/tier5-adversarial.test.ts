@@ -1615,21 +1615,10 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
               }),
             };
           }
-          if (table === "tickets") {
-            return {
-              update: vi.fn().mockReturnValue({
-                eq: vi.fn().mockReturnValue({
-                  eq: vi.fn().mockReturnValue({
-                    in: vi.fn().mockReturnValue({
-                      select: vi.fn().mockResolvedValue({ data: [], error: null }),
-                    }),
-                  }),
-                }),
-              }),
-            };
-          }
           throw new Error(`Unexpected table: ${table}`);
         }),
+        // Pemulihan lewat RPC sadar reservasi; 0 baris = tidak ada yang bisa dipulihkan.
+        rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
       });
 
       const res409 = await restoreTicketsPost(

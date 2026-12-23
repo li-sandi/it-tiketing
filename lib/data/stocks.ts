@@ -21,7 +21,24 @@ export async function getInventoryStocks(): Promise<InventoryStockItem[]> {
     throw new Error(`Gagal memuat stok sparepart: ${error.message}`);
   }
 
-  return (data ?? []) as InventoryStockItem[];
+  const { data: reservasi, error: reservasiError } = await admin
+    .from("stock_reservations")
+    .select("stock_id")
+    .eq("status", "aktif");
+
+  if (reservasiError) {
+    throw new Error(`Gagal memuat reservasi stok: ${reservasiError.message}`);
+  }
+
+  const dipesan = new Map<string, number>();
+  for (const row of reservasi ?? []) {
+    dipesan.set(row.stock_id, (dipesan.get(row.stock_id) ?? 0) + 1);
+  }
+
+  return ((data ?? []) as InventoryStockItem[]).map((item) => ({
+    ...item,
+    jumlah_dipesan: dipesan.get(item.id) ?? 0,
+  }));
 }
 
 export async function getStockByKode(

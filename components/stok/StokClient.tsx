@@ -7,6 +7,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   evaluateStockStatus,
+  stokBebas,
   formatProcurementEstimate,
   getNextMonthProcurementDate,
   type InventoryStockItem,
@@ -108,7 +109,12 @@ export default function StokClient({
       });
       const data = (await response.json()) as {
         error?: string;
-        result?: { nama: string; stok_sesudah: number; satuan: string };
+        result?: {
+          nama: string;
+          stok_sesudah: number;
+          satuan: string;
+          stok_dipesan?: number;
+        };
         waitingProcurementCount?: number;
       };
       if (!response.ok) {
@@ -123,6 +129,7 @@ export default function StokClient({
             ? {
                 ...item,
                 jumlah_stok: data.result?.stok_sesudah ?? item.jumlah_stok + delta,
+                jumlah_dipesan: data.result?.stok_dipesan ?? item.jumlah_dipesan,
                 updated_at: new Date().toISOString(),
               }
             : item,
@@ -225,9 +232,9 @@ export default function StokClient({
     }
   }
 
-  const outOfStockCount = stocks.filter((s) => s.jumlah_stok <= 0).length;
+  const outOfStockCount = stocks.filter((s) => stokBebas(s) <= 0).length;
   const lowStockCount = stocks.filter(
-    (s) => evaluateStockStatus(s.jumlah_stok, s.stok_minimum) === "menipis",
+    (s) => evaluateStockStatus(stokBebas(s), s.stok_minimum) === "menipis",
   ).length;
 
   return (
@@ -247,9 +254,10 @@ export default function StokClient({
         </p>
         <p className="mt-1 text-xs text-blue-900">
           Jika user membuat tiket terkait RAM, Headset, Mouse, Kabel Power, atau
-          Charger Laptop saat stok &gt; 0, tiket langsung masuk antrian{" "}
-          <strong>Baru</strong> agar IT dapat segera mengambil tindakan. Jika
-          stok <strong>0 (Habis)</strong>, tiket otomatis berstatus{" "}
+          Charger Laptop saat masih ada stok bebas, tiket langsung masuk
+          antrian <strong>Baru</strong> dan memesan 1 unit, jadi barang yang
+          sama tidak dijanjikan ke dua tiket. Jika stok bebas{" "}
+          <strong>habis</strong>, tiket otomatis berstatus{" "}
           <strong>Menunggu Pengadaan</strong> dengan estimasi{" "}
           <strong>{nextMonthLabel}</strong> dan SLA dijeda sampai pengadaan
           tersedia.
@@ -313,10 +321,9 @@ export default function StokClient({
           </thead>
           <tbody className="divide-y">
             {stocks.map((item) => {
-              const status = evaluateStockStatus(
-                item.jumlah_stok,
-                item.stok_minimum,
-              );
+              const bebas = stokBebas(item);
+              const dipesan = item.jumlah_dipesan ?? 0;
+              const status = evaluateStockStatus(bebas, item.stok_minimum);
               const badgeClass =
                 status === "habis"
                   ? "bg-red-100 text-red-800"
@@ -341,8 +348,15 @@ export default function StokClient({
                       <p className="text-xs text-gray-500">{item.catatan}</p>
                     )}
                   </td>
-                  <td className="px-4 py-3 font-semibold">
-                    {item.jumlah_stok} {item.satuan}
+                  <td className="px-4 py-3">
+                    <p className="font-semibold">
+                      {item.jumlah_stok} {item.satuan}
+                    </p>
+                    {dipesan > 0 && (
+                      <p className="text-xs text-[var(--secondary)]">
+                        Dipesan tiket: {dipesan} · Bebas: {bebas}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -429,7 +443,8 @@ export default function StokClient({
               const stockMatch = t.stock_kode
                 ? stocks.find((s) => s.kode === t.stock_kode)
                 : undefined;
-              const isRestocked = Boolean(stockMatch && stockMatch.jumlah_stok > 0);
+              const bebasMatch = stockMatch ? stokBebas(stockMatch) : 0;
+              const isRestocked = bebasMatch > 0;
               return (
                 <li
                   key={t.id}
@@ -448,7 +463,7 @@ export default function StokClient({
                       </span>
                       {isRestocked && (
                         <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                          Stok Tersedia ({stockMatch?.jumlah_stok} {stockMatch?.satuan})
+                          Stok Bebas ({bebasMatch} {stockMatch?.satuan})
                         </span>
                       )}
                     </div>
