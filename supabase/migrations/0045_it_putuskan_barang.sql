@@ -522,3 +522,17 @@ where t.status not in ('selesai', 'ditutup')
     select 1 from public.stock_movements m
     where m.ticket_id = t.id and m.jenis = 'keluar'
   );
+
+-- 9. Barang yang keluar sebelum tiketnya memesan stok (terjadi di aturan lama)
+--    meninggalkan pesanan kedua yang tidak akan dipakai. Tandai sudah dipakai
+--    supaya stoknya bebas lagi dan pemakaian tidak tercatat dua kali.
+update public.stock_reservations r
+set status = 'dipakai',
+    diperbarui_pada = now()
+where r.status = 'aktif'
+  and exists (
+    select 1 from public.stock_movements m
+    where m.ticket_id = r.ticket_id
+      and m.stock_id = r.stock_id
+      and m.jenis = 'keluar'
+  );
