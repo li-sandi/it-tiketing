@@ -38,7 +38,7 @@ async function StokContent() {
       supabase
         .from("tickets")
         .select(
-          "id, nomor_tiket, stock_kode, estimasi_pengadaan, prioritas, dibuat_pada, categories(nama)",
+          "id, nomor_tiket, stock_kode, barang_nama, estimasi_pengadaan, prioritas, dibuat_pada, categories(nama)",
         )
         .eq("status", "menunggu_pengadaan")
         .order("dibuat_pada", { ascending: true }),

@@ -14,13 +14,13 @@ export function isTicketStatus(status: string): status is TicketStatus {
   return Object.hasOwn(ticketStatusLabels, status);
 }
 
+// Masuk ke menunggu_pengadaan hanya lewat keputusan barang IT (putuskanBarang).
 const statusTransitions: Record<TicketStatus, readonly TicketStatus[]> = {
   baru: ["diproses"],
   diproses: [
     "selesai",
     "menunggu_user",
     "dijadwalkan_kunjungan",
-    "menunggu_pengadaan",
   ],
   menunggu_user: ["diproses"],
   dijadwalkan_kunjungan: ["diproses"],
