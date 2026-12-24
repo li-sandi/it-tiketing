@@ -7,7 +7,7 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 ## [2026-12-23] — Semua tiket ke IT dulu, IT yang memutuskan butuh barang
 
 - Permintaan MIko: laporan headset sering cukup diberi USB to jack, jadi ganti headset/aset, tambah RAM, dan sejenisnya diputuskan IT setelah memeriksa.
-- Migrasi `0045_it_putuskan_barang.sql` (**terapkan sebelum deploy app**):
+- Migrasi `0046_it_putuskan_barang.sql` (**terapkan sebelum deploy app**):
   - tiket baru selalu `baru`, tanpa reservasi stok dan tanpa approval, walaupun stok kosong atau kategorinya `butuh_approval`; `categories.stock_kode` kini hanya saran barang;
   - RPC service-role `putuskan_barang_tiket` (pesan stok, atau pengadaan + approval GA) dan `batal_barang_tiket`; kolom `tickets.barang_*`; event `barang`;
   - stok keluar untuk tiket ditolak sebelum IT memutuskan atau selama GA belum menyetujui;

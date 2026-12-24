@@ -1,4 +1,4 @@
--- Uji reservasi stok (0042) dan keputusan barang oleh IT (0045). Jalankan di database lokal yang sudah dimigrasi:
+-- Uji reservasi stok (0042) dan keputusan barang oleh IT (0046). Jalankan di database lokal yang sudah dimigrasi:
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/reservasi_stok.sql
 -- Semua dalam satu transaksi yang di-rollback, jadi data tidak berubah.
 

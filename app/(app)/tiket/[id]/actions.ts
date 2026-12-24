@@ -635,7 +635,7 @@ function revalidateBarang(ticketId: string) {
 /**
  * IT pemegang tiket (atau admin) memutuskan tiket butuh barang. Stok dipesan
  * kalau ada; kalau kosong atau di luar daftar stok, pengadaan + persetujuan GA
- * dimulai. Aturannya ada di RPC putuskan_barang_tiket (migrasi 0045).
+ * dimulai. Aturannya ada di RPC putuskan_barang_tiket (migrasi 0046).
  */
 export async function putuskanBarang(
   ticketId: string,
