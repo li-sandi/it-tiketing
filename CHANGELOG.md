@@ -4,6 +4,14 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-24] — Backup database harian otomatis + alarm auto-close dan backup
+
+- `.github/workflows/db-backup.yml` (baru): `scripts/backup-db.sh` dijalankan tiap hari 02.00 WIB dengan `pg_dump` 17, hasilnya dienkripsi GPG AES-256 (repo publik) dan disimpan sebagai artifact 14 hari. Butuh secret `SUPABASE_DB_URL` dan `BACKUP_PASSPHRASE`. Setelah sukses mencatat heartbeat `db-backup`.
+- `supabase/migrations/0045_alarm_auto_close_dan_backup.sql`: dua job pg_cron baru memakai `cron_check_heartbeat`: `auto-close` (basi 40 menit) dan `db-backup` (basi 26 jam, ulang tiap 12 jam). Alarm tetap butuh secret Vault `telegram_bot_token` dan `telegram_alarm_chat_id`.
+- `docs/BACKUP.md`: cara kerja backup otomatis, secret, dan cara membuka file terenkripsi.
+
+---
+
 ## [2026-12-23] — Tiket yang pulih dari menunggu pengadaan bisa diambil lagi
 
 - Bug live (TKT-20261223-0010): tiket yang dibuat saat stok kosong diberi `approval_status = 'menunggu'` untuk persetujuan pembelian. Setelah stok diisi dan tiket dikembalikan ke antrian, status itu tetap `menunggu` walaupun kategorinya tidak butuh approval, sehingga tombol **Ambil** ditolak dengan "masih menunggu persetujuan GA/Admin" (gerbang dari PR 11).
