@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getClientIp } from "@/lib/client-ip";
-import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import {
@@ -10,7 +9,6 @@ import {
 } from "@/lib/in-app-notifications";
 import { checkEndpointRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { escapeIlikePattern } from "@/lib/ilike";
 import { pesanErrorAman } from "@/lib/pesan-error";
 import { lampiranMasihMuat, PESAN_KUOTA_LAMPIRAN } from "@/lib/kuota-lampiran";
 
@@ -112,7 +110,6 @@ export async function POST(
   let rawIsi = "";
   let remoteApp: "anydesk" | "uv" | null = null;
   let remoteId = "";
-  let remotePassword = "";
   let file: File | null = null;
 
   if (contentType.includes("multipart/form-data")) {
@@ -128,8 +125,6 @@ export async function POST(
     remoteApp = appField === "anydesk" || appField === "uv" ? appField : null;
     const idField = formData.get("remoteId");
     remoteId = typeof idField === "string" ? idField.trim() : "";
-    const passField = formData.get("remotePassword");
-    remotePassword = typeof passField === "string" ? passField.trim() : "";
     const fileField = formData.get("file");
     if (fileField instanceof File && fileField.size > 0) {
       file = fileField;
@@ -152,8 +147,6 @@ export async function POST(
     remoteApp =
       r.remoteApp === "anydesk" || r.remoteApp === "uv" ? r.remoteApp : null;
     remoteId = typeof r.remoteId === "string" ? r.remoteId.trim() : "";
-    remotePassword =
-      typeof r.remotePassword === "string" ? r.remotePassword.trim() : "";
   }
 
   let validatedImage: Awaited<ReturnType<typeof validateImageFile>> | null = null;
@@ -164,18 +157,18 @@ export async function POST(
     }
   }
 
-  const hasRemoteUpdate = Boolean(remoteApp && remotePassword);
+  const hasRemoteUpdate = Boolean(remoteApp && remoteId);
   if (!rawIsi && !hasRemoteUpdate && !file) {
     return jsonError(
-      "Isi pesan, lampiran gambar, atau pembaruan kredensial remote wajib diisi.",
+      "Isi pesan, lampiran gambar, atau pembaruan ID remote wajib diisi.",
       400,
     );
   }
   if (rawIsi.length > 5000) {
     return jsonError("Balasan maksimal 5.000 karakter.", 400);
   }
-  if (remoteId.length > 120 || remotePassword.length > 200) {
-    return jsonError("ID atau password remote terlalu panjang.", 400);
+  if (remoteId.length > 120) {
+    return jsonError("ID remote terlalu panjang.", 400);
   }
 
   const { data: ticket, error: ticketError } = await admin
@@ -191,27 +184,6 @@ export async function POST(
       "Tiket sudah selesai atau ditutup dan tidak dapat dibalas lagi.",
       400,
     );
-  }
-
-  let encryptedPassword: string | null = null;
-  let resolvedRemoteId = remoteId;
-  if (hasRemoteUpdate && remoteApp) {
-    if (!resolvedRemoteId && ticket.nomor_aset) {
-      const { data: asset } = await admin
-        .from("assets")
-        .select("anydesk_id, uv_id")
-        .ilike("nomor_aset", escapeIlikePattern(ticket.nomor_aset))
-        .maybeSingle();
-      resolvedRemoteId =
-        remoteApp === "anydesk" ? asset?.anydesk_id ?? "" : asset?.uv_id ?? "";
-    }
-
-    try {
-      encryptedPassword = encryptSecret(remotePassword);
-    } catch (err) {
-      console.error("Gagal enkripsi password remote publik:", err);
-      return jsonError("Konfigurasi enkripsi kredensial belum tersedia.", 500);
-    }
   }
 
   let uploadedAttachmentPath: string | null = null;
@@ -254,16 +226,13 @@ export async function POST(
     insertedAttachmentId = insertedAtt.id;
   }
 
-  if (hasRemoteUpdate && remoteApp && encryptedPassword) {
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  if (hasRemoteUpdate && remoteApp) {
     const { data: insertedCred, error: credError } = await admin
       .from("remote_credentials")
       .insert({
         ticket_id: ticket.id,
         aplikasi: remoteApp,
-        remote_id: resolvedRemoteId || "-",
-        password_terenkripsi: encryptedPassword,
-        kedaluwarsa_pada: expiresAt,
+        remote_id: remoteId,
       })
       .select("id")
       .single();
@@ -273,7 +242,7 @@ export async function POST(
         insertedAttachmentId,
         insertedCredentialId,
       });
-      return jsonError("Gagal menyimpan kredensial remote terbaru.", 500);
+      return jsonError("Gagal menyimpan ID remote terbaru.", 500);
     }
     insertedCredentialId = insertedCred.id;
   }
@@ -312,7 +281,7 @@ export async function POST(
   const messageText =
     rawIsi ||
     (hasRemoteUpdate
-      ? `Memperbarui akses remote ${remoteApp === "anydesk" ? "AnyDesk" : "UltraViewer"} untuk melanjutkan penanganan.`
+      ? `Memperbarui ID ${remoteApp === "anydesk" ? "AnyDesk" : "UltraViewer"} untuk melanjutkan penanganan.`
       : "Melampirkan gambar tambahan.");
 
   const { data: comment, error: commentError } = await admin

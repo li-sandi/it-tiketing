@@ -4,6 +4,16 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-27] — Password AnyDesk/UltraViewer tidak lagi diminta atau disimpan
+
+- Form lapor publik, Buat Tiket, balasan pelapor di `/status/[token]`, dan diskusi tiket hanya meminta **ID** AnyDesk/UltraViewer. AnyDesk disetujui pengguna saat IT masuk, sedangkan password UltraViewer berganti-ganti dan ditanyakan IT saat menyambung.
+- `POST /api/tiket/publik`, `/api/tiket/publik/[token]/reply`, dan `/api/tiket/remote-credentials` mengabaikan password dari klien lama. Mengirim ID baru tetap melanjutkan tiket `menunggu_user` ke `diproses`.
+- `/api/tiket/[id]/remote-reveal` hanya mengembalikan ID dan foto layar; pencatatan audit tidak berubah.
+- `lib/crypto.ts` dan env `REMOTE_CREDENTIAL_ENCRYPTION_KEY` dihapus karena tidak dipakai lagi. Tanpa migrasi: kolom `password_terenkripsi` dibiarkan kosong, dan pembersihan otomatisnya tetap ada.
+- CI `database`: `setup-cli` memakai token bawaan GitHub supaya tidak gagal karena batas unduhan (`rate limit exceeded`).
+
+---
+
 ## [2026-12-23] — Semua tiket ke IT dulu, IT yang memutuskan butuh barang
 
 - Permintaan MIko: laporan headset sering cukup diberi USB to jack, jadi ganti headset/aset, tambah RAM, dan sejenisnya diputuskan IT setelah memeriksa.

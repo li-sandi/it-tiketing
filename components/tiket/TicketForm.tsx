@@ -76,9 +76,7 @@ export default function TicketForm({
   const [file, setFile] = useState<File | null>(null);
   const [penanganan, setPenanganan] = useState<"remote" | "onsite">("onsite");
   const [anydeskId, setAnydeskId] = useState("");
-  const [anydeskPassword, setAnydeskPassword] = useState("");
   const [uvId, setUvId] = useState("");
-  const [uvPassword, setUvPassword] = useState("");
   const [remoteFile, setRemoteFile] = useState<File | null>(null);
   const [ramWarning, setRamWarning] = useState<{
     ramGb: number;
@@ -107,9 +105,7 @@ export default function TicketForm({
     setFile(null);
     setPenanganan("onsite");
     setAnydeskId("");
-    setAnydeskPassword("");
     setUvId("");
-    setUvPassword("");
     setRemoteFile(null);
     setRamWarning(null);
     setRequestUpgradeRam(false);
@@ -267,13 +263,7 @@ export default function TicketForm({
       }
     }
 
-    if (
-      isRemote &&
-      (anydeskId.trim() ||
-        anydeskPassword.trim() ||
-        uvId.trim() ||
-        uvPassword.trim())
-    ) {
+    if (isRemote && (anydeskId.trim() || uvId.trim())) {
       try {
         const credResponse = await fetch("/api/tiket/remote-credentials", {
           method: "POST",
@@ -281,20 +271,18 @@ export default function TicketForm({
           body: JSON.stringify({
             ticketId: ticket.id,
             anydeskId: anydeskId.trim(),
-            anydeskPassword: anydeskPassword.trim(),
             uvId: uvId.trim(),
-            uvPassword: uvPassword.trim(),
           }),
         });
         const credResult = (await credResponse.json()) as { error?: string };
         if (!credResponse.ok) {
           postCreateWarnings.push(
-            credResult.error ?? "Kredensial remote gagal disimpan.",
+            credResult.error ?? "ID remote gagal disimpan.",
           );
         }
       } catch {
         postCreateWarnings.push(
-          "Tidak dapat menghubungi layanan penyimpanan kredensial remote.",
+          "Tidak dapat menghubungi layanan penyimpanan ID remote.",
         );
       }
     }
@@ -352,9 +340,7 @@ export default function TicketForm({
             defaultHandling(categories.find((c) => c.id === nextId)?.bisa_remote),
           );
           setAnydeskId("");
-          setAnydeskPassword("");
           setUvId("");
-          setUvPassword("");
           setRemoteFile(null);
         }}
       />
@@ -515,14 +501,10 @@ export default function TicketForm({
         hidden={!kategori || penanganan !== "remote"}
         assetNumber={nomorAset}
         anydeskId={anydeskId}
-        anydeskPassword={anydeskPassword}
         uvId={uvId}
-        uvPassword={uvPassword}
         remoteFile={remoteFile}
         onAnydeskIdChange={setAnydeskId}
-        onAnydeskPasswordChange={setAnydeskPassword}
         onUvIdChange={setUvId}
-        onUvPasswordChange={setUvPassword}
         onRemoteFileChange={setRemoteFile}
         onAssetDetected={handleAssetDetected}
       />

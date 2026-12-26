@@ -9,8 +9,6 @@ type RevealedCred = {
   id: string;
   aplikasi: string;
   remoteId: string;
-  password: string | null;
-  expired: boolean;
 };
 
 type RemotePhoto = {
@@ -52,14 +50,14 @@ export default function RemoteCredentialPanel({
         error?: string;
       };
       if (!response.ok) {
-        throw new Error(data.error ?? "Gagal membuka kredensial remote.");
+        throw new Error(data.error ?? "Gagal membuka ID remote.");
       }
       setCredentials(data.credentials ?? []);
       setPhotos(data.remotePhotos ?? []);
-      toast("Kredensial remote dibuka dan dicatat pada audit akses.", "info");
+      toast("ID remote dibuka dan dicatat pada audit akses.", "info");
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Gagal membuka kredensial remote.";
+        err instanceof Error ? err.message : "Gagal membuka ID remote.";
       setError(message);
       toast(message, "error");
     } finally {
@@ -82,16 +80,16 @@ export default function RemoteCredentialPanel({
     <section className="space-y-3 rounded-xl border bg-[var(--surface)] p-5 shadow-xs">
       <ConfirmDialog
         open={confirmOpen}
-        title="Buka Kredensial Remote?"
-        message="Pembukaan ID dan password AnyDesk/UltraViewer akan dicatat ke log audit keamanan untuk tiket ini."
-        confirmLabel="Buka Kredensial"
+        title="Buka ID Remote?"
+        message="Pembukaan ID dan foto AnyDesk/UltraViewer akan dicatat ke log audit keamanan untuk tiket ini."
+        confirmLabel="Buka ID"
         busy={loading}
         onConfirm={() => void handleReveal()}
         onCancel={() => setConfirmOpen(false)}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-[var(--foreground)]">
-          Kredensial Remote (AnyDesk &amp; UV)
+          ID Remote (AnyDesk &amp; UltraViewer)
         </h2>
         {!credentials && (initialCount > 0 || remotePhotoCount > 0) && (
           <button
@@ -100,7 +98,7 @@ export default function RemoteCredentialPanel({
             onClick={() => setConfirmOpen(true)}
             className="min-h-9 rounded-lg bg-[#1d4ed8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
           >
-            {loading ? "Membuka" : "Tampilkan Kredensial Remote"}
+            {loading ? "Membuka" : "Tampilkan ID Remote"}
           </button>
         )}
       </div>
@@ -109,7 +107,7 @@ export default function RemoteCredentialPanel({
         <p className="text-sm text-[var(--muted)]">
           {initialCount === 0 && remotePhotoCount === 0
             ? "Tidak ada ID atau foto remote tersimpan."
-            : `Tersimpan ${initialCount} entri kredensial dan ${remotePhotoCount} foto layar remote (tersembunyi; setiap pembukaan dicatat di riwayat tiket).`}
+            : `Tersimpan ${initialCount} ID remote dan ${remotePhotoCount} foto layar remote (tersembunyi; setiap pembukaan dicatat di riwayat tiket).`}
         </p>
       ) : (
         <div className="space-y-3">
@@ -125,19 +123,6 @@ export default function RemoteCredentialPanel({
                       {cred.aplikasi}
                     </span>
                     : {cred.remoteId}
-                    {cred.password ? (
-                      <span className="ml-3 text-blue-700">
-                        · Pass: {cred.password}
-                      </span>
-                    ) : cred.expired ? (
-                      <span className="ml-3 text-xs text-[var(--muted)]">
-                        (password dibersihkan/kedaluwarsa)
-                      </span>
-                    ) : (
-                      <span className="ml-3 text-xs text-[var(--muted)]">
-                        (tanpa password)
-                      </span>
-                    )}
                   </div>
                   <div className="flex gap-2">
                     {cred.remoteId !== "-" && (
@@ -149,19 +134,6 @@ export default function RemoteCredentialPanel({
                         className="rounded-lg border bg-[var(--surface)] px-2.5 py-1 font-sans text-xs font-medium hover:bg-[var(--surface-muted)]"
                       >
                         {copiedId === `${cred.id}-id` ? "Tersalin" : "Salin ID"}
-                      </button>
-                    )}
-                    {cred.password && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyText(`${cred.id}-pw`, cred.password!)
-                        }
-                        className="rounded-lg border bg-[var(--surface)] px-2.5 py-1 font-sans text-xs font-medium hover:bg-[var(--surface-muted)]"
-                      >
-                        {copiedId === `${cred.id}-pw`
-                          ? "Tersalin"
-                          : "Salin Pass"}
                       </button>
                     )}
                   </div>
@@ -190,7 +162,7 @@ export default function RemoteCredentialPanel({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={photo.url}
-                        alt="Foto kredensial remote"
+                        alt="Foto layar remote"
                         className="h-40 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                       />
                       <span className="absolute bottom-2 right-2 rounded-md border border-slate-700/40 bg-slate-900/75 px-2 py-0.5 text-[11px] font-medium text-white">
@@ -205,7 +177,7 @@ export default function RemoteCredentialPanel({
                   .filter((p): p is { id: string; url: string } => Boolean(p.url))
                   .map((p) => ({
                     url: p.url,
-                    alt: "Foto kredensial remote",
+                    alt: "Foto layar remote",
                     caption: "Screenshot layar remote (otomatis terhapus saat selesai)",
                   }))}
                 initialIndex={lightboxIndex}

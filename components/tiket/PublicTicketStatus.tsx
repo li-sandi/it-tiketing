@@ -134,7 +134,6 @@ export default function PublicTicketStatus({
   const [showRemoteForm, setShowRemoteForm] = useState(false);
   const [remoteApp, setRemoteApp] = useState<"anydesk" | "uv">("anydesk");
   const [remoteId, setRemoteId] = useState("");
-  const [remotePassword, setRemotePassword] = useState("");
   const [replyBusy, setReplyBusy] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
   const [canShare, setCanShare] = useState(false);
@@ -274,10 +273,9 @@ export default function PublicTicketStatus({
         const formData = new FormData();
         formData.set("isi", replyText.trim());
         formData.set("file", replyFile);
-        if (showRemoteForm && remotePassword.trim()) {
+        if (showRemoteForm && remoteId.trim()) {
           formData.set("remoteApp", remoteApp);
           formData.set("remoteId", remoteId.trim());
-          formData.set("remotePassword", remotePassword.trim());
         }
         response = await fetch(endpoint, {
           method: "POST",
@@ -288,13 +286,11 @@ export default function PublicTicketStatus({
           isi: string;
           remoteApp?: "anydesk" | "uv";
           remoteId?: string;
-          remotePassword?: string;
         } = { isi: replyText.trim() };
 
-        if (showRemoteForm && remotePassword.trim()) {
+        if (showRemoteForm && remoteId.trim()) {
           bodyPayload.remoteApp = remoteApp;
           bodyPayload.remoteId = remoteId.trim();
-          bodyPayload.remotePassword = remotePassword.trim();
         }
 
         response = await fetch(endpoint, {
@@ -313,7 +309,7 @@ export default function PublicTicketStatus({
       }
       setReplyText("");
       setReplyFile(null);
-      setRemotePassword("");
+      setRemoteId("");
       setShowRemoteForm(false);
       toast(
         result.resumedToDiproses
@@ -637,9 +633,9 @@ export default function PublicTicketStatus({
             {showRemoteForm && (
               <div className="space-y-2.5 rounded-xl border bg-[var(--surface-muted)] p-3.5">
                 <p className="text-xs font-semibold text-[var(--foreground)]">
-                  Perbarui Password AnyDesk / UltraViewer (opsional)
+                  Perbarui ID AnyDesk / UltraViewer (opsional)
                 </p>
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   <select
                     aria-label="Aplikasi remote"
                     value={remoteApp}
@@ -651,17 +647,11 @@ export default function PublicTicketStatus({
                   </select>
                   <input
                     type="text"
+                    maxLength={120}
+                    aria-label="ID remote"
                     value={remoteId}
                     onChange={(e) => setRemoteId(e.target.value)}
-                    placeholder="ID Remote (opsional)"
-                    className="rounded-lg border px-3 py-1.5 text-sm"
-                  />
-                  <input
-                    type="password"
-                    value={remotePassword}
-                    onChange={(e) => setRemotePassword(e.target.value)}
-                    placeholder="Password baru"
-                    autoComplete="new-password"
+                    placeholder="ID yang tampil di aplikasi"
                     className="rounded-lg border px-3 py-1.5 text-sm"
                   />
                 </div>
@@ -681,8 +671,8 @@ export default function PublicTicketStatus({
                 className="text-xs font-medium text-blue-700 hover:underline"
               >
                 {showRemoteForm
-                  ? "Batal kirim password AnyDesk / UltraViewer"
-                  : "Kirim password AnyDesk / UltraViewer baru"}
+                  ? "Batal kirim ID AnyDesk / UltraViewer"
+                  : "Kirim ID AnyDesk / UltraViewer baru"}
               </button>
               <button
                 type="submit"
@@ -690,7 +680,7 @@ export default function PublicTicketStatus({
                   replyBusy ||
                   (!replyText.trim() &&
                     !replyFile &&
-                    !(showRemoteForm && remotePassword.trim()))
+                    !(showRemoteForm && remoteId.trim()))
                 }
                 className="min-h-9 rounded-lg bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
               >

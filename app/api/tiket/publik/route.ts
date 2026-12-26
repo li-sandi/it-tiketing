@@ -1,7 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
-import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import { validateImageFile } from "@/lib/image-validation";
 import { EMPLOYEE_ID_PATTERN, normalizeEmployeeId } from "@/lib/karyawan";
@@ -154,9 +153,7 @@ export async function POST(request: Request) {
   const nomorAset = textField(formData, "nomorAset");
   const penanganan = textField(formData, "penanganan");
   const anydeskId = textField(formData, "anydeskId");
-  const anydeskPassword = textField(formData, "anydeskPassword");
   const uvId = textField(formData, "uvId");
-  const uvPassword = textField(formData, "uvPassword");
   const rekomendasiUpgradeRam =
     textField(formData, "rekomendasiUpgradeRam") === "true";
 
@@ -193,11 +190,9 @@ export async function POST(request: Request) {
   if (
     nomorAset.length > 120 ||
     anydeskId.length > 120 ||
-    uvId.length > 120 ||
-    anydeskPassword.length > 200 ||
-    uvPassword.length > 200
+    uvId.length > 120
   ) {
-    return jsonError("Nomor aset atau kredensial remote terlalu panjang.", 400);
+    return jsonError("Nomor aset atau ID remote terlalu panjang.", 400);
   }
   if (penanganan !== "remote" && penanganan !== "onsite") {
     return jsonError("Pilihan penanganan tidak valid.", 400);
@@ -390,19 +385,6 @@ export async function POST(request: Request) {
     }
   }
 
-  let encryptedAnydeskPass: string | null = null;
-  let encryptedUvPass: string | null = null;
-  try {
-    if (anydeskPassword) encryptedAnydeskPass = encryptSecret(anydeskPassword);
-    if (uvPassword) encryptedUvPass = encryptSecret(uvPassword);
-  } catch (err) {
-    console.error("Gagal mengenkripsi password remote:", err);
-    return jsonError(
-      "Konfigurasi enkripsi kredensial remote belum tersedia.",
-      500,
-    );
-  }
-
   const accessToken = crypto.randomUUID();
   const { data: ticket, error: insertError } = await admin
     .from("tickets")
@@ -438,7 +420,6 @@ export async function POST(request: Request) {
   if (ticket.stock_kode) revalidateTag("stocks", { expire: 0 });
 
   const uploadedPaths: string[] = [];
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
   let resolvedAnydeskId = anydeskId;
   let resolvedUvId = uvId;
@@ -458,25 +439,21 @@ export async function POST(request: Request) {
   }
 
   const credentials = [
-    ...(resolvedAnydeskId || encryptedAnydeskPass
+    ...(resolvedAnydeskId
       ? [
           {
             ticket_id: ticket.id,
             aplikasi: "anydesk",
-            remote_id: resolvedAnydeskId || "-",
-            password_terenkripsi: encryptedAnydeskPass,
-            kedaluwarsa_pada: encryptedAnydeskPass ? expiresAt : null,
+            remote_id: resolvedAnydeskId,
           },
         ]
       : []),
-    ...(resolvedUvId || encryptedUvPass
+    ...(resolvedUvId
       ? [
           {
             ticket_id: ticket.id,
             aplikasi: "uv",
-            remote_id: resolvedUvId || "-",
-            password_terenkripsi: encryptedUvPass,
-            kedaluwarsa_pada: encryptedUvPass ? expiresAt : null,
+            remote_id: resolvedUvId,
           },
         ]
       : []),
@@ -488,11 +465,11 @@ export async function POST(request: Request) {
       .insert(credentials);
     if (credentialError) {
       const cleanupError = await rollbackTicket(admin, ticket.id, uploadedPaths);
-      console.error("Gagal menyimpan kredensial remote:", credentialError.message);
+      console.error("Gagal menyimpan ID remote:", credentialError.message);
       return jsonError(
         cleanupError
-          ? `Gagal menyimpan kredensial remote dan membatalkan tiket: ${cleanupError}`
-          : "Gagal menyimpan kredensial remote. Tiket tidak dibuat.",
+          ? `Gagal menyimpan ID remote dan membatalkan tiket: ${cleanupError}`
+          : "Gagal menyimpan ID remote. Tiket tidak dibuat.",
         500,
       );
     }

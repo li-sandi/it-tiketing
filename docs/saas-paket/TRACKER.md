@@ -45,6 +45,9 @@ Scope: sistem internal IT+GA Debito site Terban dulu (koreksi Liandi 15 Des 2026
       reopen/serah-terima, stok alarm/reservasi, restore drill, QR ruangan
   - Approval, buka ulang, serah-terima, alarm stok: live 16 Des 2026 (PR #11). Restore drill
     lokal lolos (PR #12, `docs/BACKUP.md`). Reservasi stok: PR #14, belum live (migrasi 0042).
+- [ ] Password remote tidak disimpan (permintaan MIko 26 Des 2026): isian password
+    AnyDesk/UltraViewer dihapus, hanya ID yang disimpan, `lib/crypto.ts` dicabut. Tanpa
+    migrasi. Menunggu merge.
 - [ ] F5 Super app IT+GA Terban — hanya sesudah F0–F4 terbukti + PRD sendiri
 
 ## Dibekukan (menunggu putusan Liandi)
