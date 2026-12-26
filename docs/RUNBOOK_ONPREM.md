@@ -6,10 +6,6 @@ Dokumen ini memandu menjalankan sistem **IT Ticketing** di server lokal / on-pre
 
 Salin `.env.example` menjadi `.env.local` dan lengkapi seluruh nilai:
 
-- `REMOTE_CREDENTIAL_ENCRYPTION_KEY`: buat 64 karakter hex acak, misalnya:
-  ```bash
-  openssl rand -hex 32
-  ```
 - `CRON_SECRET`: buat secret acak panjang:
   ```bash
   openssl rand -hex 32

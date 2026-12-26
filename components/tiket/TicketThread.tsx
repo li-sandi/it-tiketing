@@ -66,7 +66,6 @@ export default function TicketThread({
   const [showRemoteForm, setShowRemoteForm] = useState(false);
   const [remoteApp, setRemoteApp] = useState<"anydesk" | "uv">("anydesk");
   const [remoteId, setRemoteId] = useState("");
-  const [remotePassword, setRemotePassword] = useState("");
   const [remoteBusy, setRemoteBusy] = useState(false);
 
   useEffect(() => {
@@ -180,13 +179,13 @@ export default function TicketThread({
 
   async function handleRemoteUpdate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!remotePassword.trim()) return;
+    if (!remoteId.trim()) return;
     setRemoteBusy(true);
     try {
       const body =
         remoteApp === "anydesk"
-          ? { ticketId, anydeskId: remoteId.trim(), anydeskPassword: remotePassword.trim() }
-          : { ticketId, uvId: remoteId.trim(), uvPassword: remotePassword.trim() };
+          ? { ticketId, anydeskId: remoteId.trim() }
+          : { ticketId, uvId: remoteId.trim() };
       const res = await fetch("/api/tiket/remote-credentials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -197,20 +196,20 @@ export default function TicketThread({
         resumedToDiproses?: boolean;
       };
       if (!res.ok) {
-        throw new Error(data.error ?? "Gagal memperbarui kredensial remote.");
+        throw new Error(data.error ?? "Gagal memperbarui ID remote.");
       }
-      setRemotePassword("");
+      setRemoteId("");
       setShowRemoteForm(false);
       toast(
         data.resumedToDiproses
-          ? "Password remote diperbarui. Tiket dilanjutkan ke Diproses."
-          : "Kredensial remote berhasil disimpan.",
+          ? "ID remote diperbarui. Tiket dilanjutkan ke Diproses."
+          : "ID remote berhasil disimpan.",
         "success",
       );
       router.refresh();
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Gagal memperbarui kredensial.",
+        err instanceof Error ? err.message : "Gagal memperbarui ID remote.",
         "error",
       );
     } finally {
@@ -242,7 +241,7 @@ export default function TicketThread({
         >
           <p className="font-semibold">Tim IT sedang menunggu respons Anda</p>
           <p className="mt-0.5 text-xs">
-            Mengirim balasan atau memperbarui password remote di bawah otomatis
+            Mengirim balasan atau memperbarui ID remote di bawah otomatis
             melanjutkan status tiket kembali ke Diproses.
           </p>
         </div>
@@ -366,8 +365,8 @@ export default function TicketThread({
                 className="text-xs font-medium text-blue-700 hover:underline"
               >
                 {showRemoteForm
-                  ? "Tutup form password remote"
-                  : "Perbarui Password AnyDesk / UV"}
+                  ? "Tutup form ID remote"
+                  : "Perbarui ID AnyDesk / UltraViewer"}
               </button>
             )}
             <button
@@ -391,9 +390,9 @@ export default function TicketThread({
           className="space-y-3 rounded-xl border bg-[var(--surface-muted)] p-4"
         >
           <p className="text-xs font-semibold text-[var(--foreground)]">
-            Kirim Password Remote Terbaru
+            Kirim ID Remote Terbaru
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <select
               aria-label="Aplikasi remote"
               value={remoteApp}
@@ -405,18 +404,12 @@ export default function TicketThread({
             </select>
             <input
               type="text"
+              required
+              maxLength={120}
+              aria-label="ID remote"
               value={remoteId}
               onChange={(e) => setRemoteId(e.target.value)}
-              placeholder="ID Remote (opsional jika tetap)"
-              className="rounded-lg border px-3 py-1.5 text-sm"
-            />
-            <input
-              type="password"
-              required
-              value={remotePassword}
-              onChange={(e) => setRemotePassword(e.target.value)}
-              placeholder="Password sementara baru"
-              autoComplete="new-password"
+              placeholder="ID yang tampil di aplikasi"
               className="rounded-lg border px-3 py-1.5 text-sm"
             />
           </div>
@@ -426,7 +419,7 @@ export default function TicketThread({
               disabled={remoteBusy}
               className="min-h-8 rounded-lg bg-[#1d4ed8] px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#1e40af] disabled:opacity-50"
             >
-              {remoteBusy ? "Menyimpan" : "Simpan Password Remote"}
+              {remoteBusy ? "Menyimpan" : "Simpan ID Remote"}
             </button>
           </div>
         </form>

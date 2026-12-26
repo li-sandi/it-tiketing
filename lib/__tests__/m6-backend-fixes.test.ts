@@ -9,7 +9,6 @@ const {
   requireAuthUserMock,
   dispatchUserNotificationMock,
   dispatchUsersNotificationMock,
-  encryptSecretMock,
 } = vi.hoisted(() => ({
   createClientMock: vi.fn(),
   createAdminClientMock: vi.fn(),
@@ -18,7 +17,6 @@ const {
   requireAuthUserMock: vi.fn(),
   dispatchUserNotificationMock: vi.fn(),
   dispatchUsersNotificationMock: vi.fn(),
-  encryptSecretMock: vi.fn((val: string) => `enc:${val}`),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -43,10 +41,6 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/in-app-notifications", () => ({
   dispatchUserNotification: dispatchUserNotificationMock,
   dispatchUsersNotification: dispatchUsersNotificationMock,
-}));
-
-vi.mock("@/lib/crypto", () => ({
-  encryptSecret: encryptSecretMock,
 }));
 
 vi.mock("@/lib/web-push", () => ({
@@ -497,7 +491,6 @@ describe("M6 backend P0/P1 fixes", () => {
           body: JSON.stringify({
             ticketId: VALID_UUID_2,
             anydeskId: "123456789",
-            anydeskPassword: "secret",
           }),
         }),
       );
@@ -551,10 +544,11 @@ describe("M6 backend P0/P1 fixes", () => {
         })),
       });
 
+      const credInsertMock = vi.fn().mockResolvedValue({ error: null });
       createAdminClientMock.mockReturnValue({
         from: vi.fn((table: string) => {
           if (table === "remote_credentials") {
-            return { insert: vi.fn().mockResolvedValue({ error: null }) };
+            return { insert: credInsertMock };
           }
           if (table === "tickets") {
             return {
@@ -603,6 +597,10 @@ describe("M6 backend P0/P1 fixes", () => {
       expect(res.status).toBe(200);
       const json = (await res.json()) as { resumedToDiproses?: boolean };
       expect(json.resumedToDiproses).toBe(true);
+      // Password dari klien lama diabaikan, hanya ID yang disimpan.
+      expect(credInsertMock).toHaveBeenCalledWith([
+        { ticket_id: VALID_UUID_2, aplikasi: "anydesk", remote_id: "123456789" },
+      ]);
       expect(dispatchUsersNotificationMock).toHaveBeenCalledWith([
         expect.objectContaining({
           userId: "it-1",

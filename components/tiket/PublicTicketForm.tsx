@@ -54,9 +54,7 @@ export default function PublicTicketForm({
   const [nomorAset, setNomorAset] = useState("");
   const [penanganan, setPenanganan] = useState<"onsite" | "remote">("onsite");
   const [anydeskId, setAnydeskId] = useState("");
-  const [anydeskPassword, setAnydeskPassword] = useState("");
   const [uvId, setUvId] = useState("");
-  const [uvPassword, setUvPassword] = useState("");
   const [remoteFile, setRemoteFile] = useState<File | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [ramWarning, setRamWarning] = useState<{
@@ -88,9 +86,7 @@ export default function PublicTicketForm({
     setNomorAset("");
     setPenanganan("onsite");
     setAnydeskId("");
-    setAnydeskPassword("");
     setUvId("");
-    setUvPassword("");
     setRemoteFile(null);
     setFile(null);
     setRamWarning(null);
@@ -231,11 +227,8 @@ export default function PublicTicketForm({
     formData.set("jumlahTask", jumlahTask);
     formData.set("nomorAset", nomorAset);
     formData.set("anydeskId", anydeskId);
-    // Password remote hanya dikirim kalau pelapor memang memilih remote.
     const isRemote = penanganan === "remote";
-    formData.set("anydeskPassword", isRemote ? anydeskPassword : "");
     formData.set("uvId", uvId);
-    formData.set("uvPassword", isRemote ? uvPassword : "");
     formData.set("rekomendasiUpgradeRam", String(requestUpgradeRam));
     if (file) formData.set("file", file);
     if (remoteFile && isRemote) formData.set("remoteFile", remoteFile);
@@ -393,9 +386,7 @@ export default function PublicTicketForm({
             defaultHandling(categories.find((c) => c.id === nextId)?.bisa_remote),
           );
           setAnydeskId("");
-          setAnydeskPassword("");
           setUvId("");
-          setUvPassword("");
           setRemoteFile(null);
         }}
       />
@@ -562,14 +553,10 @@ export default function PublicTicketForm({
         hidden={!category || penanganan !== "remote"}
         assetNumber={nomorAset}
         anydeskId={anydeskId}
-        anydeskPassword={anydeskPassword}
         uvId={uvId}
-        uvPassword={uvPassword}
         remoteFile={remoteFile}
         onAnydeskIdChange={setAnydeskId}
-        onAnydeskPasswordChange={setAnydeskPassword}
         onUvIdChange={setUvId}
-        onUvPasswordChange={setUvPassword}
         onRemoteFileChange={setRemoteFile}
         onAssetDetected={handleAssetDetected}
       />
