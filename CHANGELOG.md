@@ -10,6 +10,7 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 - `POST /api/tiket/publik`, `/api/tiket/publik/[token]/reply`, dan `/api/tiket/remote-credentials` mengabaikan password dari klien lama. Mengirim ID baru tetap melanjutkan tiket `menunggu_user` ke `diproses`.
 - `/api/tiket/[id]/remote-reveal` hanya mengembalikan ID dan foto layar; pencatatan audit tidak berubah.
 - `lib/crypto.ts` dan env `REMOTE_CREDENTIAL_ENCRYPTION_KEY` dihapus karena tidak dipakai lagi. Tanpa migrasi: kolom `password_terenkripsi` dibiarkan kosong, dan pembersihan otomatisnya tetap ada.
+- CI `database`: `setup-cli` memakai token bawaan GitHub supaya tidak gagal karena batas unduhan (`rate limit exceeded`).
 
 ---
 
