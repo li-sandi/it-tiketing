@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { checkSameOrigin } from "@/lib/csrf";
+import { dispatchUserNotification } from "@/lib/in-app-notifications";
 import { notifApprovalKeputusan } from "@/lib/notifikasi";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -70,7 +71,7 @@ export async function POST(
 
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
-    .select("id, approval_status, status")
+    .select("id, nomor_tiket, approval_status, status, it_id, barang_nama")
     .eq("id", ticketId)
     .maybeSingle();
   if (ticketError || !ticket) {
@@ -80,6 +81,15 @@ export async function POST(
     return jsonError("Tiket ini tidak sedang menunggu persetujuan.", 409);
   }
 
+  // Ditolak = barangnya tidak jadi, bukan masalahnya selesai. Tiket kembali ke
+  // IT untuk dicarikan solusi lain; reservasi stok dilepas oleh trigger.
+  const statusBaru =
+    keputusan === "ditolak" && ticket.status === "menunggu_pengadaan"
+      ? ticket.it_id
+        ? "diproses"
+        : "baru"
+      : ticket.status;
+
   const { data: updatedApproval, error: updateError } = await admin
     .from("tickets")
     .update({
@@ -87,9 +97,13 @@ export async function POST(
       approval_oleh: user.id,
       approval_pada: new Date().toISOString(),
       approval_catatan: catatan || null,
+      ...(keputusan === "ditolak"
+        ? { status: statusBaru, stock_kode: null, estimasi_pengadaan: null }
+        : {}),
     })
     .eq("id", ticketId)
     .eq("approval_status", "menunggu")
+    .eq("status", ticket.status)
     .select("id")
     .maybeSingle();
 
@@ -97,7 +111,7 @@ export async function POST(
     return jsonError("Gagal menyimpan keputusan approval.", 500);
   }
   if (!updatedApproval) {
-    return jsonError("Tiket ini sudah diputuskan sebelumnya.", 409);
+    return jsonError("Tiket ini sudah diputuskan atau baru saja berubah. Muat ulang halaman.", 409);
   }
 
   await admin.from("ticket_events").insert({
@@ -108,34 +122,42 @@ export async function POST(
     ke: keputusan,
   });
 
-  // Ditolak = permintaan tidak dilanjutkan; tiket ditutup supaya tidak
-  // menunggu selamanya di antrian. Alasannya terlihat di riwayat tiket.
-  if (keputusan === "ditolak" && ticket.status !== "selesai" && ticket.status !== "ditutup") {
-    const nowIso = new Date().toISOString();
-    const { error: closeError } = await admin
-      .from("tickets")
-      .update({ status: "ditutup", ditutup_pada: nowIso })
-      .eq("id", ticketId)
-      .not("status", "in", "(selesai,ditutup)");
-    if (closeError) {
-      console.error("Gagal menutup tiket yang ditolak:", closeError.message);
-    } else {
+  const barang = ticket.barang_nama ?? "barang";
+  if (keputusan === "ditolak") {
+    revalidateTag("stocks", { expire: 0 });
+    if (statusBaru !== ticket.status) {
       await admin.from("ticket_events").insert({
         ticket_id: ticketId,
         aktor_id: user.id,
         jenis: "status",
         dari: ticket.status,
-        ke: "ditutup",
-      });
-      await admin.from("ticket_comments").insert({
-        ticket_id: ticketId,
-        aktor_id: user.id,
-        penulis_nama: "GA/Admin",
-        penulis_peran: profile.peran,
-        is_internal: false,
-        isi: `Permintaan tidak disetujui${catatan ? `: ${catatan}` : "."} Tiket ditutup. Silakan buat tiket baru kalau masih dibutuhkan.`,
+        ke: statusBaru,
       });
     }
+    await admin.from("ticket_comments").insert({
+      ticket_id: ticketId,
+      aktor_id: user.id,
+      penulis_nama: "GA/Admin",
+      penulis_peran: profile.peran,
+      is_internal: false,
+      isi: `Permintaan ${barang} tidak disetujui${catatan ? ` (catatan: ${catatan})` : ""}. Tim IT akan mencarikan solusi lain.`,
+    });
+  }
+
+  // Telegram dikirim notifApprovalKeputusan; ini untuk lonceng di aplikasi.
+  if (ticket.it_id) {
+    await dispatchUserNotification({
+      userId: ticket.it_id,
+      ticketId,
+      jenis: "approval_decided",
+      judul: `${ticket.nomor_tiket}: ${barang} ${keputusan} GA`,
+      pesan:
+        catatan ||
+        (keputusan === "ditolak"
+          ? "Tiket kembali ke Anda untuk dicarikan solusi lain."
+          : "Permintaan barang disetujui."),
+      tautan: `/tiket/${ticketId}`,
+    }).catch((err) => console.error("Gagal notif keputusan ke IT:", err));
   }
 
   await notifApprovalKeputusan(ticketId, keputusan, catatan).catch((err) =>
@@ -144,6 +166,8 @@ export async function POST(
 
   revalidatePath(`/tiket/${ticketId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/antrian");
+  revalidatePath("/stok");
 
   return NextResponse.json(
     { ok: true, approvalStatus: keputusan },

@@ -3,7 +3,6 @@ import {
   evaluateStockStatus,
   formatProcurementEstimate,
   getNextMonthProcurementDate,
-  resolveInitialTicketStockState,
   stokBebas,
 } from "@/lib/stok";
 
@@ -32,37 +31,6 @@ describe("stok helper & auto-procurement", () => {
     expect(formatted).toContain("2026");
     expect(formatProcurementEstimate(null)).toBeNull();
   });
-
-  it("resolves immediate action when stock > 0 and auto-procurement when stock = 0", () => {
-    const stocks = {
-      ram: { nama: "RAM Laptop", jumlah_stok: 3 },
-      kabel_power: { nama: "Kabel Power", jumlah_stok: 0 },
-    };
-
-    const available = resolveInitialTicketStockState(
-      "ram",
-      stocks,
-      new Date("2026-11-26T04:00:00Z"),
-    );
-    expect(available.needsProcurement).toBe(false);
-    expect(available.status).toBe("baru");
-    expect(available.estimasiPengadaan).toBeNull();
-    expect(available.availableCount).toBe(3);
-
-    const outOfStock = resolveInitialTicketStockState(
-      "kabel_power",
-      stocks,
-      new Date("2026-11-26T04:00:00Z"),
-    );
-    expect(outOfStock.needsProcurement).toBe(true);
-    expect(outOfStock.status).toBe("menunggu_pengadaan");
-    expect(outOfStock.estimasiPengadaan).toBe("2026-12-01");
-    expect(outOfStock.availableCount).toBe(0);
-
-    const unlinked = resolveInitialTicketStockState(null, stocks);
-    expect(unlinked.needsProcurement).toBe(false);
-    expect(unlinked.status).toBe("baru");
-  });
 });
 
 describe("stokBebas dan reservasi", () => {
@@ -70,13 +38,5 @@ describe("stokBebas dan reservasi", () => {
     expect(stokBebas({ jumlah_stok: 3, jumlah_dipesan: 1 })).toBe(2);
     expect(stokBebas({ jumlah_stok: 1, jumlah_dipesan: 2 })).toBe(0);
     expect(stokBebas({ jumlah_stok: 2 })).toBe(2);
-  });
-
-  it("tiket baru menunggu pengadaan kalau stok fisik ada tapi semuanya sudah dipesan", () => {
-    const hasil = resolveInitialTicketStockState("ram", {
-      ram: { jumlah_stok: 1, jumlah_dipesan: 1, nama: "RAM" },
-    });
-    expect(hasil.status).toBe("menunggu_pengadaan");
-    expect(hasil.availableCount).toBe(0);
   });
 });

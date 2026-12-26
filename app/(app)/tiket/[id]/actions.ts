@@ -1,13 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAuthUser, type StrictAuthResult } from "@/lib/auth";
 import { dispatchUserNotification } from "@/lib/in-app-notifications";
 import {
   getNextTicketStatuses,
   type TicketStatus,
 } from "@/lib/tiket-status";
-import { notifTiketSelesai } from "@/lib/notifikasi";
+import { notifApprovalDiperlukan, notifTiketSelesai } from "@/lib/notifikasi";
 import { purgeRemoteScreenshots } from "@/lib/remote-cleanup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pesanErrorAman } from "@/lib/pesan-error";
@@ -75,7 +75,7 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
 
   const { data: ticket, error: readError } = await context.supabase
     .from("tickets")
-    .select("id, it_id, status, approval_status, stock_kode")
+    .select("id, it_id, status")
     .eq("id", ticketId)
     .maybeSingle();
 
@@ -87,23 +87,8 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
   ) {
     return { error: "Tiket ini sudah diproses atau sudah diambil IT lain." };
   }
-  // Gerbang persetujuan GA dan stok tidak boleh dilewati saat mengambil tiket.
-  if (ticket.approval_status === "menunggu") {
-    return { error: "Tiket ini masih menunggu persetujuan GA/Admin." };
-  }
-  if (ticket.approval_status === "ditolak") {
-    return { error: "Permintaan di tiket ini tidak disetujui GA/Admin." };
-  }
-  if (ticket.status === "menunggu_pengadaan" && ticket.stock_kode) {
-    const { data: stock } = await context.supabase
-      .from("inventory_stocks")
-      .select("jumlah_stok")
-      .eq("kode", ticket.stock_kode)
-      .maybeSingle();
-    if (!stock || stock.jumlah_stok <= 0) {
-      return { error: "Stok barang untuk tiket ini belum tersedia." };
-    }
-  }
+  // Semua tiket diperiksa IT dulu, jadi persetujuan GA dan stok tidak menahan
+  // tombol Ambil. Keduanya baru berjalan setelah IT memutuskan butuh barang.
 
   const now = new Date().toISOString();
   const { data: updated, error: updateError } = await context.supabase
@@ -116,7 +101,6 @@ export async function claimTicket(ticketId: string): Promise<ActionResult> {
     .eq("id", ticketId)
     .in("status", ["baru", "menunggu_pengadaan"])
     .is("it_id", null)
-    .not("approval_status", "in", "(menunggu,ditolak)")
     .select("id")
     .maybeSingle();
 
@@ -637,4 +621,139 @@ export async function serahkanTiket(
   revalidatePath("/antrian");
   revalidatePath("/dashboard");
   return { notice: `Tiket diserahkan ke ${target.nama}.` };
+}
+
+function revalidateBarang(ticketId: string) {
+  revalidateTag("stocks", { expire: 0 });
+  revalidatePath(`/tiket/${ticketId}`);
+  revalidatePath("/tiket");
+  revalidatePath("/antrian");
+  revalidatePath("/dashboard");
+  revalidatePath("/stok");
+}
+
+/**
+ * IT pemegang tiket (atau admin) memutuskan tiket butuh barang. Stok dipesan
+ * kalau ada; kalau kosong atau di luar daftar stok, pengadaan + persetujuan GA
+ * dimulai. Aturannya ada di RPC putuskan_barang_tiket (migrasi 0046).
+ */
+export async function putuskanBarang(
+  ticketId: string,
+  input: { stockKode: string | null; barangNama: string; alasan: string },
+): Promise<ActionResult> {
+  if (!uuidPattern.test(ticketId)) return { error: "ID tiket tidak valid." };
+  if (
+    typeof input !== "object" ||
+    input === null ||
+    typeof input.alasan !== "string" ||
+    typeof input.barangNama !== "string" ||
+    (input.stockKode !== null && typeof input.stockKode !== "string")
+  ) {
+    return { error: "Data kebutuhan barang tidak valid." };
+  }
+  const context = await getActionContext();
+  if (isActionError(context)) return context;
+
+  const { data, error } = await createAdminClient().rpc("putuskan_barang_tiket", {
+    p_ticket_id: ticketId,
+    p_aktor_id: context.userId,
+    p_alasan: input.alasan,
+    p_stock_kode: input.stockKode,
+    p_barang_nama: input.barangNama,
+  });
+  if (error) {
+    return { error: pesanErrorAman(error, "Gagal menyimpan kebutuhan barang.") };
+  }
+
+  const hasil = data as {
+    status: TicketStatus;
+    approval_status: string;
+    barang_nama: string;
+  };
+  let peringatan = "";
+  if (hasil.approval_status === "menunggu") {
+    try {
+      const kirim = await notifApprovalDiperlukan(ticketId);
+      const { data: gaUsers } = await createAdminClient()
+        .from("users")
+        .select("id")
+        .eq("peran", "ga");
+      // Telegram sudah dikirim di atas; ini untuk lonceng di aplikasi.
+      await Promise.allSettled(
+        (gaUsers ?? []).map((ga) =>
+          dispatchUserNotification({
+            userId: ga.id,
+            ticketId,
+            jenis: "approval_needed",
+            judul: `Butuh persetujuan: ${hasil.barang_nama}`,
+            pesan: `IT sudah memeriksa dan meminta ${hasil.barang_nama}.`,
+            tautan: `/tiket/${ticketId}`,
+          }),
+        ),
+      );
+      if (kirim.failures.length) throw new Error(kirim.failures.join("; "));
+    } catch (err) {
+      console.error("Gagal memberi tahu GA soal kebutuhan barang:", err);
+      peringatan = " Notifikasi ke GA gagal terkirim, jadi kabari GA langsung.";
+    }
+  }
+
+  revalidateBarang(ticketId);
+
+  if (hasil.status === "menunggu_pengadaan") {
+    return {
+      notice: `${hasil.barang_nama} perlu diadakan. Permintaan masuk ke GA dan SLA dijeda.${peringatan}`,
+    };
+  }
+  if (hasil.approval_status === "menunggu") {
+    return {
+      notice: `${hasil.barang_nama} dipesan dari stok, menunggu persetujuan GA.${peringatan}`,
+    };
+  }
+  return { notice: `${hasil.barang_nama} dipesan dari stok untuk tiket ini.` };
+}
+
+/** IT menemukan solusi lain: permintaan barang dibatalkan, stok dilepas. */
+export async function batalkanBarang(ticketId: string): Promise<ActionResult> {
+  if (!uuidPattern.test(ticketId)) return { error: "ID tiket tidak valid." };
+  const context = await getActionContext();
+  if (isActionError(context)) return context;
+
+  const admin = createAdminClient();
+  const { data: ticket } = await admin
+    .from("tickets")
+    .select("nomor_tiket, status, approval_status, barang_nama")
+    .eq("id", ticketId)
+    .maybeSingle();
+
+  const { error } = await admin.rpc("batal_barang_tiket", {
+    p_ticket_id: ticketId,
+    p_aktor_id: context.userId,
+  });
+  if (error) {
+    return { error: pesanErrorAman(error, "Gagal membatalkan kebutuhan barang.") };
+  }
+
+  // GA sudah diminta mengadakan barangnya, jadi harus tahu kalau tidak jadi.
+  if (ticket?.status === "menunggu_pengadaan" || ticket?.approval_status === "menunggu") {
+    const { data: gaUsers } = await admin
+      .from("users")
+      .select("id, telegram_id")
+      .eq("peran", "ga");
+    await Promise.allSettled(
+      (gaUsers ?? []).map((ga) =>
+        dispatchUserNotification({
+          userId: ga.id,
+          jenis: "barang_dibatalkan",
+          judul: `Permintaan barang ${ticket.nomor_tiket} dibatalkan`,
+          pesan: `IT membatalkan permintaan ${ticket.barang_nama ?? "barang"} karena ada solusi lain. Tidak perlu diadakan untuk tiket ini.`,
+          tautan: "/stok",
+          telegramId: ga.telegram_id,
+        }),
+      ),
+    );
+  }
+
+  revalidateBarang(ticketId);
+  return { notice: "Permintaan barang dibatalkan. Lanjutkan dengan solusi lain." };
 }

@@ -145,14 +145,19 @@ export async function POST(request: Request) {
       aktor_id: user.id,
       jenis: "status",
       dari: "menunggu_pengadaan",
-      ke: "baru",
+      ke: t.it_id ? "diproses" : "baru",
     })),
   );
 
-  const { data: itUsers } = await admin
+  // Kabari IT pemegang tiket; semua IT hanya kalau ada tiket tanpa pemegang.
+  const pemegang = new Set(restored.map((t) => t.it_id));
+  const { data: semuaIt } = await admin
     .from("users")
     .select("id, telegram_id")
-    .eq("peran", "it");
+    .in("peran", ["it", "admin"]);
+  const itUsers = pemegang.has(null)
+    ? semuaIt
+    : (semuaIt ?? []).filter((itUser) => pemegang.has(itUser.id));
 
   if (itUsers && itUsers.length > 0) {
     const ticketNumbers = restored
@@ -166,7 +171,7 @@ export async function POST(request: Request) {
         ticketId: restored[0]?.id ?? null,
         jenis: "stock_restored",
         judul: `Stok ${stockItem.nama} tersedia (${restored.length} tiket siap)`,
-        pesan: `Stok ${stockItem.nama} kini ${stockItem.jumlah_stok} ${stockItem.satuan}. Tiket ${ticketNumbers}${suffix} dikembalikan ke Antrian Baru.`,
+        pesan: `Stok ${stockItem.nama} kini ${stockItem.jumlah_stok} ${stockItem.satuan}. Tiket ${ticketNumbers}${suffix} bisa dilanjutkan.`,
         tautan: "/antrian",
         telegramId: itUser.telegram_id,
       })),

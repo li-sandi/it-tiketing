@@ -164,7 +164,7 @@ async function loadTicket(ticketId: string) {
   const { data: ticket, error: ticketError } = await admin
     .from("tickets")
     .select(
-      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode, antri_mulai",
+      "id, nomor_tiket, prioritas, deskripsi, penanganan, site_id, it_id, sla_resolusi_batas, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, akses_token, category_id, status, tipe, approval_status, estimasi_pengadaan, stock_kode, barang_nama, barang_alasan, barang_diputuskan_pada, antri_mulai",
     )
     .eq("id", ticketId)
     .maybeSingle();
@@ -565,13 +565,17 @@ export async function notifApprovalDiperlukan(ticketId: string) {
     .in("peran", ["ga", "admin"]);
 
   const tgRecipients = staffRecipients(approvers ?? []);
-  const stockInfoLine =
+  const barangLine = `\n📦 IT memutuskan butuh: <b>${escapeHtml(data.ticket.barang_nama ?? data.ticket.stock_kode ?? "barang")}</b>${
     data.ticket.status === "menunggu_pengadaan"
-      ? `\n📦 Stok <b>${escapeHtml(data.ticket.stock_kode ?? "sparepart")}</b> kosong (0). Estimasi pengadaan: <b>${escapeHtml(data.ticket.estimasi_pengadaan ?? "bulan depan")}</b>.`
-      : "";
+      ? ` (perlu diadakan, estimasi ${escapeHtml(data.ticket.estimasi_pengadaan ?? "bulan depan")})`
+      : " (stok ada)"
+  }`;
+  const alasanLine = data.ticket.barang_alasan
+    ? `\nHasil cek IT: ${compactDescription(data.ticket.barang_alasan)}`
+    : "";
   const message = `📝 <b>Persetujuan GA/Admin Diperlukan</b>
 ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "-")}
-Pemohon: ${escapeHtml(reporterLabel(data))}${stockInfoLine}
+Pemohon: ${escapeHtml(reporterLabel(data))}${barangLine}${alasanLine}
 
 ${compactDescription(data.ticket.deskripsi)}
 
@@ -590,7 +594,14 @@ ${buildTicketLink(ticketId, "Tinjau persetujuan →")}`;
   }
 
   if (!tgRecipients.length) return { sent: 0, skipped: 0, failures: [] };
-  return deliver(ticketId, "approval_needed", tgRecipients, message);
+  return deliver(
+    ticketId,
+    "approval_needed",
+    tgRecipients,
+    message,
+    // Satu tiket bisa meminta barang lebih dari sekali; tiap keputusan punya kabarnya.
+    data.ticket.barang_diputuskan_pada ?? "",
+  );
 }
 
 export async function notifApprovalKeputusan(
@@ -633,5 +644,11 @@ ${escapeHtml(data.ticket.nomor_tiket)} — ${escapeHtml(data.category?.nama ?? "
 
 ${buildTicketLink(ticketId, "Lihat detail →")}`;
 
-  return deliver(ticketId, "approval_decided", recipients, message);
+  return deliver(
+    ticketId,
+    "approval_decided",
+    recipients,
+    message,
+    data.ticket.barang_diputuskan_pada ?? "",
+  );
 }

@@ -40,7 +40,6 @@ async function AntrianContent() {
     .from("tickets")
     .select(ticketFields)
     .eq("status", "menunggu_pengadaan")
-    .is("it_id", null)
     .order("prioritas", { ascending: true })
     .order("dibuat_pada", { ascending: true });
   const myTicketStatuses = [
@@ -153,7 +152,7 @@ async function AntrianContent() {
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-[var(--foreground)]">
-          Menunggu Pengadaan Sparepart ({procurementQueue?.length ?? 0})
+          Menunggu Barang ({procurementQueue?.length ?? 0})
         </h2>
         {procurementError ? (
           <p role="alert" className="text-sm text-red-700">

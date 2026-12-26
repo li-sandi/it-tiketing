@@ -83,6 +83,11 @@ function describeEvent(event: TicketDetail["events"][number]) {
   if (event.jenis === "aging") return `Prioritas naik otomatis (${event.dari} ke ${event.ke})`;
   if (event.jenis === "merge") return `Digabungkan ke tiket induk ${event.ke}`;
   if (event.jenis === "approval") return `Status persetujuan: ${event.ke}`;
+  if (event.jenis === "barang") {
+    return event.ke === "dibatalkan"
+      ? "Permintaan barang dibatalkan, IT memakai solusi lain"
+      : `Hasil cek IT: butuh ${event.ke}`;
+  }
   return "Pembaruan tiket";
 }
 
@@ -532,7 +537,7 @@ export default function PublicTicketStatus({
               Menunggu barang pengganti dibeli
             </p>
             <p className="mt-0.5 text-xs">
-              Stok barang pengganti sedang habis. Perkiraan barang tersedia:{" "}
+              Tim IT sudah memeriksa dan perlu barang yang belum tersedia. Perkiraan barang tersedia:{" "}
               <strong>
                 {formatProcurementEstimate(tiket.estimasi_pengadaan) ??
                   "Awal bulan depan"}

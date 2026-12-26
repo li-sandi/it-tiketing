@@ -20,6 +20,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("next/cache", () => ({
   revalidatePath: revalidatePathMock,
+  revalidateTag: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -28,6 +29,7 @@ vi.mock("@/lib/auth", () => ({
 
 vi.mock("@/lib/notifikasi", () => ({
   notifTiketSelesai: notifTiketSelesaiMock,
+  notifApprovalDiperlukan: vi.fn().mockResolvedValue({ sent: 0, skipped: 0, failures: [] }),
 }));
 
 vi.mock("@/lib/remote-cleanup", () => ({
@@ -43,8 +45,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import {
+  batalkanBarang,
   changeTicketStatus,
   claimTicket,
+  putuskanBarang,
   tutupTiketOlehUser,
 } from "@/app/(app)/tiket/[id]/actions";
 
@@ -99,6 +103,45 @@ describe("app/(app)/tiket/[id]/actions.ts Tier-5 adversarial hardening", () => {
       error: "Belum login.",
     });
     expect(requireAuthUserMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("hanya IT/admin yang bisa memutuskan atau membatalkan barang", async () => {
+    for (const role of ["ga", "user"]) {
+      requireAuthUserMock.mockResolvedValue({
+        supabase: createSupabaseActionMock({ role }),
+        user: { id: "u1" },
+      });
+      const input = { stockKode: "headset", barangNama: "", alasan: "sudah dicek" };
+      expect(await putuskanBarang(VALID_TICKET_ID, input)).toEqual({
+        error: "Aksi ini hanya tersedia untuk IT atau admin.",
+      });
+      expect(await batalkanBarang(VALID_TICKET_ID)).toEqual({
+        error: "Aksi ini hanya tersedia untuk IT atau admin.",
+      });
+    }
+    expect(createAdminClientMock).not.toHaveBeenCalled();
+  });
+
+  it("memutuskan barang memakai id akun login dan meneruskan penolakan database", async () => {
+    requireAuthUserMock.mockResolvedValue({
+      supabase: createSupabaseActionMock({ role: "it" }),
+      user: { id: "u1" },
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "P0001", message: "Hanya IT yang memegang tiket ini." },
+    });
+    createAdminClientMock.mockReturnValue({ rpc });
+    const hasil = await putuskanBarang(VALID_TICKET_ID, {
+      stockKode: "headset",
+      barangNama: "",
+      alasan: "sudah dicek",
+    });
+    expect(hasil).toEqual({ error: "Hanya IT yang memegang tiket ini." });
+    expect(rpc).toHaveBeenCalledWith(
+      "putuskan_barang_tiket",
+      expect.objectContaining({ p_aktor_id: "u1", p_ticket_id: VALID_TICKET_ID }),
+    );
   });
 
   it("rejects __proto__ and toString as nextStatus in changeTicketStatus", async () => {
