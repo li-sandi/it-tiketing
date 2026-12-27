@@ -1,0 +1,103 @@
+name: Backup database harian
+
+# Backup data aplikasi tiap malam (02.00 WIB) dengan scripts/backup-db.sh.
+# Repo ini publik, jadi file backup SELALU dienkripsi (GPG AES-256) sebelum
+# disimpan sebagai artifact. Tanpa BACKUP_PASSPHRASE workflow berhenti, tidak
+# pernah mengunggah file mentah. Setelah sukses, heartbeat `db-backup` dicatat
+# di database; job pg_cron mengirim alarm Telegram kalau heartbeat basi > 26 jam.
+#
+# Secret repo yang dibutuhkan (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL     connection string Session pooler (IPv4), user postgres.<ref>
+#   BACKUP_PASSPHRASE   kata sandi enkripsi panjang; simpan juga di tempat aman,
+#                       tanpa ini backup tidak bisa dibuka.
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "Secret SUPABASE_DB_URL belum diisi."; exit 1
+          fi
+          if [[ ${#BACKUP_PASSPHRASE} -lt 20 ]]; then
+            echo "Secret BACKUP_PASSPHRASE kosong atau kurang dari 20 karakter."; exit 1
+          fi
+
+      - name: Pasang pg_dump 17 (sama dengan versi server)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Backup
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_DIR: backups
+        run: |
+          set -euo pipefail
+          pg_dump --version
+          bash scripts/backup-db.sh
+
+      - name: Enkripsi dan hapus file mentah
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(backups/it_ticketing_*.sql.gz)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "Tidak ada file backup."; exit 1
+          fi
+          for f in "${files[@]}"; do
+            printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --quiet \
+              --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$f.gpg" "$f"
+            shred -u "$f"
+          done
+          # Checksum menunjuk nama file saja, supaya bisa dicek di folder hasil unduhan.
+          sed -i 's#  backups/#  #' backups/*.sha256
+          ls -l backups
+
+      - name: Simpan backup terenkripsi (14 hari)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: |
+            backups/*.sql.gz.gpg
+            backups/*.sql.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Catat heartbeat db-backup
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "
+            insert into public.cron_heartbeats (job, terakhir_ok, diperbarui_pada)
+            values ('db-backup', now(), now())
+            on conflict (job) do update
+              set terakhir_ok = excluded.terakhir_ok,
+                  diperbarui_pada = excluded.diperbarui_pada;"

@@ -1,5 +1,29 @@
 # Backup dan pemulihan
 
+## Backup otomatis harian (GitHub Actions)
+
+`.github/workflows/db-backup.yml` menjalankan `scripts/backup-db.sh` tiap hari pukul 02.00 WIB (bisa juga dijalankan manual dari tab Actions).
+
+- Karena repo ini publik, file **selalu dienkripsi** (GPG AES-256) sebelum disimpan. File mentah tidak pernah diunggah.
+- Hasilnya disimpan sebagai artifact `backup-<run id>` selama **14 hari**. Unduh dari halaman run di tab Actions.
+- Setelah sukses, workflow mencatat heartbeat `db-backup`. Kalau tidak ada backup sukses selama 26 jam, pg_cron mengirim alarm Telegram (migrasi `0045`).
+
+Secret repo yang wajib diisi (Settings > Secrets and variables > Actions):
+
+| Secret | Isi |
+|---|---|
+| `SUPABASE_DB_URL` | Connection string **Session pooler** dari Supabase (tombol Connect), dengan kata sandi database |
+| `BACKUP_PASSPHRASE` | Kata sandi enkripsi, minimal 20 karakter. Simpan juga di pengelola kata sandi; tanpa ini backup tidak bisa dibuka |
+
+Membuka backup:
+
+```bash
+gpg --decrypt it_ticketing_<waktu>.sql.gz.gpg > it_ticketing_<waktu>.sql.gz
+sha256sum -c it_ticketing_<waktu>.sql.gz.sha256
+```
+
+Lalu pulihkan seperti di bawah. Tetap simpan salinan berkala di Drive kantor atau NAS, karena artifact GitHub terhapus setelah 14 hari.
+
 ## Yang dicadangkan `scripts/backup-db.sh`
 
 | File | Isi | Dipulihkan oleh |
