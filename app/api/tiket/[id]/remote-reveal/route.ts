@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { checkSameOrigin } from "@/lib/csrf";
-import { decryptSecret } from "@/lib/crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -63,7 +62,7 @@ export async function POST(
     await Promise.all([
       admin
         .from("remote_credentials")
-        .select("id, aplikasi, remote_id, password_terenkripsi, kedaluwarsa_pada")
+        .select("id, aplikasi, remote_id")
         .eq("ticket_id", ticketId),
       admin
         .from("attachments")
@@ -91,28 +90,11 @@ export async function POST(
     return jsonError("Gagal mencatat akses kredensial. Coba lagi.", 500);
   }
 
-  const isClosed = ticket.status === "selesai" || ticket.status === "ditutup";
-  const now = Date.now();
-  const credentials = (creds ?? []).map((row) => {
-    let password: string | null = null;
-    const expired =
-      row.kedaluwarsa_pada !== null &&
-      new Date(row.kedaluwarsa_pada).getTime() <= now;
-    if (!isClosed && !expired && row.password_terenkripsi) {
-      try {
-        password = decryptSecret(row.password_terenkripsi);
-      } catch (err) {
-        console.error("Gagal mendekripsi password remote:", err);
-      }
-    }
-    return {
-      id: row.id,
-      aplikasi: row.aplikasi,
-      remoteId: row.remote_id,
-      password,
-      expired: isClosed || expired,
-    };
-  });
+  const credentials = (creds ?? []).map((row) => ({
+    id: row.id,
+    aplikasi: row.aplikasi,
+    remoteId: row.remote_id,
+  }));
 
   const remotePhotos = await Promise.all(
     (remoteAttachments ?? []).map(async (att) => {

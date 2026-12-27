@@ -6,14 +6,10 @@ import ImageDropzone from "@/components/ui/ImageDropzone";
 export default function RemoteCredentialFields({
   assetNumber,
   anydeskId,
-  anydeskPassword,
   uvId,
-  uvPassword,
   remoteFile,
   onAnydeskIdChange,
-  onAnydeskPasswordChange,
   onUvIdChange,
-  onUvPasswordChange,
   onRemoteFileChange,
   onAssetDetected,
   hidden = false,
@@ -21,20 +17,14 @@ export default function RemoteCredentialFields({
   hidden?: boolean;
   assetNumber: string;
   anydeskId: string;
-  anydeskPassword: string;
   uvId: string;
-  uvPassword: string;
   remoteFile: File | null;
   onAnydeskIdChange: (value: string) => void;
-  onAnydeskPasswordChange: (value: string) => void;
   onUvIdChange: (value: string) => void;
-  onUvPasswordChange: (value: string) => void;
   onRemoteFileChange: (file: File | null) => void;
   onAssetDetected?: (info: { ramGb: number | null; assetName: string | null }) => void;
 }) {
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
-  const [showAnydeskPass, setShowAnydeskPass] = useState(false);
-  const [showUvPass, setShowUvPass] = useState(false);
   const lastLookup = useRef("");
 
   useEffect(() => {
@@ -133,9 +123,10 @@ export default function RemoteCredentialFields({
           mengetik apa pun.
         </p>
         <p>
-          Atau ketik angka ID dan password yang tampil di layar aplikasi itu.
-          Cukup salah satu aplikasi. Password hanya dipakai tim IT untuk tiket
-          ini, disimpan terkunci, dan otomatis dihapus saat tiket selesai.
+          Atau ketik angka ID yang tampil di layar aplikasi itu. Cukup salah
+          satu aplikasi. Password tidak perlu ditulis: di AnyDesk Anda tinggal
+          klik Terima saat IT masuk, dan untuk UltraViewer IT akan menanyakannya
+          langsung saat mau menyambung.
         </p>
       </div>
       {lookupMessage && assetNumber.trim().length >= 4 && (
@@ -160,35 +151,6 @@ export default function RemoteCredentialFields({
           />
         </div>
         <div>
-          <label
-            htmlFor="remote-anydesk-pass"
-            className="mb-1 block text-xs font-medium text-[var(--foreground)]"
-          >
-            Password AnyDesk (opsional)
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="remote-anydesk-pass"
-              type={showAnydeskPass ? "text" : "password"}
-              value={anydeskPassword}
-              onChange={(event) => onAnydeskPasswordChange(event.target.value)}
-              maxLength={200}
-              autoComplete="new-password"
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setShowAnydeskPass((v) => !v)}
-              className="rounded-lg border bg-[var(--surface)] px-3 text-xs font-medium hover:bg-[var(--surface-muted)]"
-            >
-              {showAnydeskPass ? "Tutup" : "Lihat"}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
           <label htmlFor="remote-uv-id" className="mb-1 block text-xs font-medium text-[var(--foreground)]">
             ID UltraViewer
           </label>
@@ -201,29 +163,6 @@ export default function RemoteCredentialFields({
             placeholder="Contoh: 12 345 678"
             className="w-full rounded-lg border px-3 py-2 text-sm"
           />
-        </div>
-        <div>
-          <label htmlFor="remote-uv-pass" className="mb-1 block text-xs font-medium text-[var(--foreground)]">
-            Password UltraViewer (opsional)
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="remote-uv-pass"
-              type={showUvPass ? "text" : "password"}
-              value={uvPassword}
-              onChange={(event) => onUvPasswordChange(event.target.value)}
-              maxLength={200}
-              autoComplete="new-password"
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setShowUvPass((v) => !v)}
-              className="rounded-lg border bg-[var(--surface)] px-3 text-xs font-medium hover:bg-[var(--surface-muted)]"
-            >
-              {showUvPass ? "Tutup" : "Lihat"}
-            </button>
-          </div>
         </div>
       </div>
 

@@ -4,7 +4,6 @@ import { addDaysToDate, getJakartaDate } from "@/lib/jadwal-sleman";
 import {
   buildTicketLink,
   compactDescription,
-  notifApprovalDiperlukan,
   notifP0Broadcast,
   notifTiketBaru,
   notifyTicketRecipients,
@@ -249,10 +248,7 @@ export async function prosesNotifikasiTiketBaru(ticketId: string) {
     );
   }
 
-  const tasks: Promise<unknown>[] = [
-    notifP0Broadcast(ticketId),
-    notifApprovalDiperlukan(ticketId),
-  ];
+  const tasks: Promise<unknown>[] = [notifP0Broadcast(ticketId)];
   if (!routed) tasks.push(notifTiketBaru(ticketId));
   const results = await Promise.allSettled(tasks);
   for (const result of results) {

@@ -9,8 +9,6 @@ const {
   revalidateTagMock,
   revalidatePathMock,
   checkEndpointRateLimitMock,
-  encryptSecretMock,
-  decryptSecretMock,
   dispatchUserNotificationMock,
   dispatchUsersNotificationMock,
   notifApprovalKeputusanMock,
@@ -23,8 +21,6 @@ const {
   revalidateTagMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   checkEndpointRateLimitMock: vi.fn(),
-  encryptSecretMock: vi.fn((val: string) => `enc:${val}`),
-  decryptSecretMock: vi.fn((val: string) => val.replace(/^enc:/, "")),
   dispatchUserNotificationMock: vi.fn(),
   dispatchUsersNotificationMock: vi.fn(),
   notifApprovalKeputusanMock: vi.fn(),
@@ -65,11 +61,6 @@ vi.mock("@/lib/rate-limit", () => ({
     p0ClaimLimit: 3,
     windowMinutes: 15,
   })),
-}));
-
-vi.mock("@/lib/crypto", () => ({
-  encryptSecret: encryptSecretMock,
-  decryptSecret: decryptSecretMock,
 }));
 
 vi.mock("@/lib/in-app-notifications", () => ({
@@ -172,8 +163,6 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       remaining: 29,
       reset: Date.now() + 60_000,
     });
-    encryptSecretMock.mockImplementation((val: string) => `enc:${val}`);
-    decryptSecretMock.mockImplementation((val: string) => val.replace(/^enc:/, ""));
     notifApprovalKeputusanMock.mockResolvedValue(undefined);
     notifTiketDigabungMock.mockResolvedValue(undefined);
   });
@@ -258,10 +247,9 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       });
 
       const form = new FormData();
-      form.set("isi", "Ini password terbaru saya");
+      form.set("isi", "Ini ID terbaru saya");
       form.set("remoteApp", "anydesk");
       form.set("remoteId", "999888777");
-      form.set("remotePassword", "Pass123!");
       form.set(
         "file",
         new File([PNG_BYTES], "screen.png", { type: "image/png" }),
@@ -350,7 +338,6 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       const form = new FormData();
       form.set("remoteApp", "uv");
       form.set("remoteId", "112233");
-      form.set("remotePassword", "Pass123!");
       form.set(
         "file",
         new File([PNG_BYTES], "uv.png", { type: "image/png" }),
@@ -472,7 +459,7 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       const form = new FormData();
       form.set("isi", "Balasan");
       form.set("remoteApp", "anydesk");
-      form.set("remotePassword", "secret");
+      form.set("remoteId", "555444333");
       form.set("file", new File([PNG_BYTES], "p.png", { type: "image/png" }));
 
       const statusFailRes = await publicReplyPost(
@@ -1261,10 +1248,12 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
               update: vi.fn().mockReturnValue({
                 eq: vi.fn().mockReturnValue({
                   eq: vi.fn().mockReturnValue({
-                    select: vi.fn().mockReturnValue({
-                      maybeSingle: vi.fn().mockResolvedValue({
-                        data: null,
-                        error: null,
+                    eq: vi.fn().mockReturnValue({
+                      select: vi.fn().mockReturnValue({
+                        maybeSingle: vi.fn().mockResolvedValue({
+                          data: null,
+                          error: null,
+                        }),
                       }),
                     }),
                   }),
@@ -1297,7 +1286,7 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       expect(notifApprovalKeputusanMock).not.toHaveBeenCalled();
     });
 
-    it("enforces role checks, self-merge guard, remote-reveal expiry, comments isolation, and notifications API", async () => {
+    it("enforces role checks, self-merge guard, remote-reveal tanpa password, comments isolation, and notifications API", async () => {
       // merge: user role rejected
       createClientMock.mockResolvedValue(mockRoleSupabase("user"));
       const merge403 = await mergePost(
@@ -1328,7 +1317,7 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       );
       expect(mergeSelf400.status).toBe(400);
 
-      // remote-reveal: unassigned IT rejected with 403; assigned IT gets null on closed ticket
+      // remote-reveal: unassigned IT rejected with 403; assigned IT only gets IDs, never a password
       createClientMock.mockResolvedValue(mockRoleSupabase("it", VALID_UUID_1));
       createAdminClientMock.mockReturnValue({
         from: vi.fn((table: string) => {
@@ -1380,8 +1369,6 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
                       id: "rc-1",
                       aplikasi: "anydesk",
                       remote_id: "12345",
-                      password_terenkripsi: "enc:secret",
-                      kedaluwarsa_pada: new Date(Date.now() + 60_000).toISOString(),
                     },
                   ],
                   error: null,
@@ -1415,12 +1402,11 @@ describe("Tier 5 White-Box Adversarial Hardening", () => {
       );
       expect(revealClosed.status).toBe(200);
       const revealJson = (await revealClosed.json()) as {
-        credentials: Array<{ password: string | null; expired: boolean }>;
+        credentials: Array<Record<string, unknown>>;
       };
-      expect(revealJson.credentials[0]).toMatchObject({
-        password: null,
-        expired: true,
-      });
+      expect(revealJson.credentials).toEqual([
+        { id: "rc-1", aplikasi: "anydesk", remoteId: "12345" },
+      ]);
       expect(auditInsertMock).toHaveBeenCalledTimes(1);
 
       // GET & POST /api/tiket/[id]/comments: user forces is_internal = false

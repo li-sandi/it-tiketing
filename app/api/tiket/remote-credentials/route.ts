@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { encryptSecret } from "@/lib/crypto";
 import { checkSameOrigin } from "@/lib/csrf";
 import {
   dispatchUserNotification,
@@ -35,31 +34,25 @@ export async function POST(request: Request) {
   try {
     payload = await request.json();
   } catch {
-    return jsonError("Data kredensial tidak valid.", 400);
+    return jsonError("Data ID remote tidak valid.", 400);
   }
   if (typeof payload !== "object" || payload === null) {
-    return jsonError("Data kredensial tidak valid.", 400);
+    return jsonError("Data ID remote tidak valid.", 400);
   }
 
   const record = payload as Record<string, unknown>;
   const ticketId = typeof record.ticketId === "string" ? record.ticketId : "";
   const anydeskId = typeof record.anydeskId === "string" ? record.anydeskId.trim() : "";
-  const anydeskPassword =
-    typeof record.anydeskPassword === "string" ? record.anydeskPassword.trim() : "";
   const uvId = typeof record.uvId === "string" ? record.uvId.trim() : "";
-  const uvPassword =
-    typeof record.uvPassword === "string" ? record.uvPassword.trim() : "";
 
   if (!UUID_PATTERN.test(ticketId)) {
     return jsonError("ID tiket tidak valid.", 400);
   }
   if (
     anydeskId.length > 120 ||
-    uvId.length > 120 ||
-    anydeskPassword.length > 200 ||
-    uvPassword.length > 200
+    uvId.length > 120
   ) {
-    return jsonError("Kredensial remote terlalu panjang.", 400);
+    return jsonError("ID remote terlalu panjang.", 400);
   }
 
   const { data: ticket, error: ticketError } = await supabase
@@ -72,7 +65,7 @@ export async function POST(request: Request) {
   if (!ticket) return jsonError("Tiket tidak ditemukan.", 404);
   if (ticket.status === "selesai" || ticket.status === "ditutup") {
     return jsonError(
-      "Tiket sudah selesai atau ditutup dan kredensial remote tidak dapat diperbarui.",
+      "Tiket sudah selesai atau ditutup dan ID remote tidak dapat diperbarui.",
       400,
     );
   }
@@ -100,37 +93,22 @@ export async function POST(request: Request) {
     }
   }
 
-  let encAnydesk: string | null = null;
-  let encUv: string | null = null;
-  try {
-    if (anydeskPassword) encAnydesk = encryptSecret(anydeskPassword);
-    if (uvPassword) encUv = encryptSecret(uvPassword);
-  } catch (err) {
-    console.error("Gagal enkripsi kredensial remote:", err);
-    return jsonError("Konfigurasi enkripsi kredensial belum tersedia.", 500);
-  }
-
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const rows = [
-    ...(resolvedAnydeskId || encAnydesk
+    ...(resolvedAnydeskId
       ? [
           {
             ticket_id: ticketId,
             aplikasi: "anydesk",
-            remote_id: resolvedAnydeskId || "-",
-            password_terenkripsi: encAnydesk,
-            kedaluwarsa_pada: encAnydesk ? expiresAt : null,
+            remote_id: resolvedAnydeskId,
           },
         ]
       : []),
-    ...(resolvedUvId || encUv
+    ...(resolvedUvId
       ? [
           {
             ticket_id: ticketId,
             aplikasi: "uv",
-            remote_id: resolvedUvId || "-",
-            password_terenkripsi: encUv,
-            kedaluwarsa_pada: encUv ? expiresAt : null,
+            remote_id: resolvedUvId,
           },
         ]
       : []),
@@ -138,19 +116,19 @@ export async function POST(request: Request) {
 
   if (!rows.length) {
     return jsonError(
-      "Minimal satu ID atau password remote wajib diisi.",
+      "Minimal satu ID remote wajib diisi.",
       400,
     );
   }
 
   const { error: insertError } = await admin.from("remote_credentials").insert(rows);
   if (insertError) {
-    console.error("Gagal menyimpan kredensial remote:", insertError.message);
-    return jsonError("Gagal menyimpan kredensial remote.", 500);
+    console.error("Gagal menyimpan ID remote:", insertError.message);
+    return jsonError("Gagal menyimpan ID remote.", 500);
   }
 
   let resumedToDiproses = false;
-  if (ticket.status === "menunggu_user" && (encAnydesk || encUv)) {
+  if (ticket.status === "menunggu_user" && (anydeskId || uvId)) {
     const { data: updated } = await admin
       .from("tickets")
       .update({ status: "diproses" })
@@ -167,7 +145,7 @@ export async function POST(request: Request) {
         penulis_nama: user.email ?? "Pelapor",
         penulis_peran: "user",
         is_internal: false,
-        isi: "Kredensial remote (AnyDesk/UltraViewer) telah diperbarui oleh pelapor.",
+        isi: "ID remote (AnyDesk/UltraViewer) telah diperbarui oleh pelapor.",
       });
       await admin.from("ticket_events").insert([
         {
@@ -175,7 +153,7 @@ export async function POST(request: Request) {
           aktor_id: user.id,
           jenis: "komentar",
           dari: "publik",
-          ke: "Kredensial remote diperbarui",
+          ke: "ID remote diperbarui",
         },
         {
           ticket_id: ticketId,
@@ -197,8 +175,8 @@ export async function POST(request: Request) {
             userId: assignee.id,
             ticketId,
             jenis: "ticket_resumed",
-            judul: `Password remote diperbarui (${ticket.nomor_tiket})`,
-            pesan: `Pelapor memperbarui akses remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
+            judul: `ID remote diperbarui (${ticket.nomor_tiket})`,
+            pesan: `Pelapor memperbarui ID remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
             tautan: `/tiket/${ticketId}`,
             telegramId: assignee.telegram_id,
           });
@@ -214,8 +192,8 @@ export async function POST(request: Request) {
               userId: itUser.id,
               ticketId,
               jenis: "ticket_resumed",
-              judul: `Password remote diperbarui (${ticket.nomor_tiket})`,
-              pesan: `Pelapor memperbarui akses remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
+              judul: `ID remote diperbarui (${ticket.nomor_tiket})`,
+              pesan: `Pelapor memperbarui ID remote dan status tiket ${ticket.nomor_tiket} kembali menjadi Diproses.`,
               tautan: `/tiket/${ticketId}`,
               telegramId: itUser.telegram_id,
             })),

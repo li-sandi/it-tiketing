@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import ApprovalActions from "@/components/tiket/ApprovalActions";
+import BarangPanel from "@/components/tiket/BarangPanel";
 import AttachmentGallery from "@/components/tiket/AttachmentGallery";
 import CreatorTicketActions from "@/components/tiket/CreatorTicketActions";
 import HandoverForm from "@/components/tiket/HandoverForm";
@@ -20,9 +21,9 @@ import { getCurrentUserProfile } from "@/lib/auth";
 import { getCategoryById } from "@/lib/data/categories";
 import { getSiteById } from "@/lib/data/sites";
 import { getInsidenMassal } from "@/lib/settings";
-import { getStockByKode } from "@/lib/data/stocks";
+import { getInventoryStocks, getStockByKode } from "@/lib/data/stocks";
 import { getWikiArticles } from "@/lib/data/wiki";
-import { formatProcurementEstimate } from "@/lib/stok";
+import { formatProcurementEstimate, stokBebas } from "@/lib/stok";
 import { createClient } from "@/lib/supabase/server";
 import {
   isTicketStatus,
@@ -64,6 +65,11 @@ function describeEvent(event: {
   if (event.jenis === "aging") return `Prioritas naik otomatis: ${event.dari} ke ${event.ke}`;
   if (event.jenis === "merge") return `Penggabungan tiket: ${event.dari} ke ${event.ke}`;
   if (event.jenis === "approval") return `Persetujuan GA/Admin: ${event.ke}`;
+  if (event.jenis === "barang") {
+    return event.ke === "dibatalkan"
+      ? `Permintaan ${event.dari ?? "barang"} dibatalkan IT`
+      : `IT memutuskan butuh barang: ${event.ke}`;
+  }
   return "Perubahan tiket";
 }
 
@@ -100,35 +106,82 @@ function EventsSkeleton() {
   );
 }
 
-async function TicketStockConsumePanel({
-  ticketId,
-  stockKode,
-  stockNama,
-  availableCount,
-  satuan,
+async function TicketBarangPanel({
+  ticket,
+  saranKode,
+  bolehMengatur,
 }: {
-  ticketId: string;
-  stockKode: string;
-  stockNama: string;
-  availableCount: number;
-  satuan: string;
+  ticket: {
+    id: string;
+    status: string;
+    stock_kode: string | null;
+    approval_status: string | null;
+    barang_nama: string | null;
+    barang_alasan: string | null;
+  };
+  saranKode: string | null;
+  bolehMengatur: boolean;
 }) {
   const supabase = await createClient();
-  const { count: stockConsumeCount } = await supabase
-    .from("stock_movements")
-    .select("id", { count: "exact", head: true })
-    .eq("ticket_id", ticketId)
-    .eq("jenis", "keluar");
+  const [{ data: reservasi }, stocks] = await Promise.all([
+    supabase
+      .from("stock_reservations")
+      .select("status")
+      .eq("ticket_id", ticket.id)
+      .maybeSingle(),
+    getInventoryStocks().catch(() => []),
+  ]);
+
+  const menungguBarang = ticket.status === "menunggu_pengadaan";
+  const menungguGa = ticket.approval_status === "menunggu";
+  const dipesan = reservasi?.status === "aktif";
+  const stok = stocks.find((item) => item.kode === ticket.stock_kode);
+
+  let keterangan = "Satu unit sudah dipesan dari stok untuk tiket ini.";
+  if (menungguBarang) {
+    keterangan = menungguGa
+      ? "Menunggu persetujuan dan pengadaan dari GA."
+      : "Menunggu barang datang. Setelah barang ada, ubah status tiket ke Diproses.";
+  } else if (menungguGa) {
+    keterangan = "Sudah dipesan dari stok, menunggu persetujuan GA sebelum diambil.";
+  }
 
   return (
-    <StockConsumeButton
-      ticketId={ticketId}
-      stockKode={stockKode}
-      stockNama={stockNama}
-      availableCount={availableCount}
-      satuan={satuan}
-      alreadyConsumed={(stockConsumeCount ?? 0) > 0}
-    />
+    <>
+      <BarangPanel
+        // Isian form dimulai ulang setiap permintaan dibuat atau dibatalkan.
+        key={`${ticket.status}-${reservasi?.status ?? "-"}-${ticket.barang_nama ?? "-"}`}
+        ticketId={ticket.id}
+        permintaan={
+          menungguBarang || menungguGa || dipesan
+            ? {
+                nama: ticket.barang_nama ?? stok?.nama ?? "Barang",
+                alasan: ticket.barang_alasan,
+                keterangan,
+              }
+            : null
+        }
+        bolehMemutuskan={bolehMengatur && ticket.status === "diproses"}
+        bolehMembatalkan={bolehMengatur}
+        stok={stocks.map((item) => ({
+          kode: item.kode,
+          nama: item.nama,
+          satuan: item.satuan,
+          bebas: stokBebas(item),
+        }))}
+        saranKode={saranKode}
+      />
+      {stok && !menungguBarang && !menungguGa && (dipesan || reservasi?.status === "dipakai") && (
+        <StockConsumeButton
+          ticketId={ticket.id}
+          stockKode={stok.kode}
+          stockNama={stok.nama}
+          availableCount={stok.jumlah_stok}
+          satuan={stok.satuan}
+          alreadyConsumed={reservasi?.status === "dipakai"}
+        />
+      )}
+    </>
   );
 }
 
@@ -415,7 +468,7 @@ async function TicketDetailCore({
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
     .select(
-      "id, nomor_tiket, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, site_id, category_id, deskripsi, prioritas, prioritas_awal, aging_level, jumlah_user_terdampak, jumlah_task, kunjungan_pada, nomor_aset, penanganan, status, it_id, digabung_ke_id, approval_status, approval_catatan, rekomendasi_upgrade_ram, estimasi_pengadaan, stock_kode, sla_paused_at, dibuat_pada, diproses_pada, selesai_pada, ditutup_pada, poin_kesulitan, catatan_solusi, rating, sla_respon_batas, sla_resolusi_batas",
+      "id, nomor_tiket, pembuat_id, pembuat_nama, pembuat_id_karyawan, pembuat_kontak, site_id, category_id, deskripsi, prioritas, prioritas_awal, aging_level, jumlah_user_terdampak, jumlah_task, kunjungan_pada, nomor_aset, penanganan, status, it_id, digabung_ke_id, approval_status, approval_catatan, rekomendasi_upgrade_ram, estimasi_pengadaan, stock_kode, barang_nama, barang_alasan, sla_paused_at, dibuat_pada, diproses_pada, selesai_pada, ditutup_pada, poin_kesulitan, catatan_solusi, rating, sla_respon_batas, sla_resolusi_batas",
     )
     .eq("id", id)
     .maybeSingle();
@@ -633,6 +686,12 @@ async function TicketDetailCore({
             </p>
           </div>
         )}
+        {ticket.rekomendasi_upgrade_ram && (
+          <div>
+            <p className="text-xs font-medium text-[var(--muted)]">Catatan pelapor</p>
+            <p className="mt-0.5 text-sm font-medium">Minta dicek apakah RAM perlu ditambah</p>
+          </div>
+        )}
         {ticket.approval_status && ticket.approval_status !== "tidak_perlu" && (
           <div className="sm:col-span-2">
             <p className="text-xs font-medium text-[var(--muted)]">
@@ -640,8 +699,13 @@ async function TicketDetailCore({
             </p>
             <p className="mt-0.5 text-sm font-semibold capitalize">
               {ticket.approval_status}
-              {ticket.rekomendasi_upgrade_ram ? " (Rekomendasi Upgrade RAM)" : ""}
+              {ticket.barang_nama ? `: ${ticket.barang_nama}` : ""}
             </p>
+            {!isStaff && ticket.barang_alasan && (
+              <p className="mt-0.5 text-xs text-[var(--secondary)]">
+                Hasil cek IT: {ticket.barang_alasan}
+              </p>
+            )}
             {ticket.approval_catatan && (
               <p className="mt-0.5 text-xs text-[var(--secondary)]">
                 Catatan: {ticket.approval_catatan}
@@ -667,11 +731,12 @@ async function TicketDetailCore({
       {ticket.status === "menunggu_pengadaan" && (
         <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 shadow-xs">
           <p className="font-semibold">
-            Menunggu Pengadaan Sparepart Bulan Depan
+            Menunggu pengadaan barang
           </p>
           <p className="mt-1 text-xs">
-            Stok sparepart ({stockItem?.nama ?? ticket.stock_kode ?? "terkait"})
-            saat tiket dibuat sedang kosong. Estimasi pengadaan:{" "}
+            IT sudah memeriksa dan butuh{" "}
+            {ticket.barang_nama ?? stockItem?.nama ?? "barang pengganti"}, yang
+            belum tersedia. Estimasi pengadaan:{" "}
             <strong>
               {formatProcurementEstimate(ticket.estimasi_pengadaan) ??
                 "Awal bulan depan"}
@@ -681,23 +746,22 @@ async function TicketDetailCore({
         </section>
       )}
 
-      {isStaff &&
-        stockItem &&
-        !["selesai", "ditutup"].includes(status) && (
-          <Suspense
-            fallback={
-              <div className="h-20 animate-pulse rounded-xl border bg-[var(--surface)]" />
+      {isStaff && !["selesai", "ditutup"].includes(status) && (
+        <Suspense
+          fallback={
+            <div className="h-20 animate-pulse rounded-xl border bg-[var(--surface)]" />
+          }
+        >
+          <TicketBarangPanel
+            ticket={ticket}
+            saranKode={category?.stock_kode ?? null}
+            bolehMengatur={
+              Boolean(ticket.it_id) &&
+              (role === "admin" || ticket.it_id === profile.id)
             }
-          >
-            <TicketStockConsumePanel
-              ticketId={ticket.id}
-              stockKode={stockItem.kode}
-              stockNama={stockItem.nama}
-              availableCount={stockItem.jumlah_stok}
-              satuan={stockItem.satuan}
-            />
-          </Suspense>
-        )}
+          />
+        </Suspense>
+      )}
 
       {(ticket.poin_kesulitan != null || ticket.catatan_solusi) && (
         <section className="space-y-2 rounded-xl border bg-[var(--surface)] p-5 shadow-xs">

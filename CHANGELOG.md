@@ -4,6 +4,32 @@ Seluruh perubahan signifikan pada proyek **IT Ticketing** dicatat pada berkas in
 
 ---
 
+## [2026-12-27] — Password AnyDesk/UltraViewer tidak lagi diminta atau disimpan
+
+- Form lapor publik, Buat Tiket, balasan pelapor di `/status/[token]`, dan diskusi tiket hanya meminta **ID** AnyDesk/UltraViewer. AnyDesk disetujui pengguna saat IT masuk, sedangkan password UltraViewer berganti-ganti dan ditanyakan IT saat menyambung.
+- `POST /api/tiket/publik`, `/api/tiket/publik/[token]/reply`, dan `/api/tiket/remote-credentials` mengabaikan password dari klien lama. Mengirim ID baru tetap melanjutkan tiket `menunggu_user` ke `diproses`.
+- `/api/tiket/[id]/remote-reveal` hanya mengembalikan ID dan foto layar; pencatatan audit tidak berubah.
+- `lib/crypto.ts` dan env `REMOTE_CREDENTIAL_ENCRYPTION_KEY` dihapus karena tidak dipakai lagi. Tanpa migrasi: kolom `password_terenkripsi` dibiarkan kosong, dan pembersihan otomatisnya tetap ada.
+- CI `database`: `setup-cli` memakai token bawaan GitHub supaya tidak gagal karena batas unduhan (`rate limit exceeded`).
+
+---
+
+## [2026-12-23] — Semua tiket ke IT dulu, IT yang memutuskan butuh barang
+
+- Permintaan MIko: laporan headset sering cukup diberi USB to jack, jadi ganti headset/aset, tambah RAM, dan sejenisnya diputuskan IT setelah memeriksa.
+- Migrasi `0046_it_putuskan_barang.sql` (**terapkan sebelum deploy app**):
+  - tiket baru selalu `baru`, tanpa reservasi stok dan tanpa approval, walaupun stok kosong atau kategorinya `butuh_approval`; `categories.stock_kode` kini hanya saran barang;
+  - RPC service-role `putuskan_barang_tiket` (pesan stok, atau pengadaan + approval GA) dan `batal_barang_tiket`; kolom `tickets.barang_*`; event `barang`;
+  - stok keluar untuk tiket ditolak sebelum IT memutuskan atau selama GA belum menyetujui;
+  - tiket yang barangnya datang kembali ke IT pemegangnya (`diproses`), bukan ke antrian;
+  - tiket berjalan yang barangnya belum keluar dikembalikan ke keputusan IT.
+- `BarangPanel` di halaman tiket menggantikan tombol "Ubah ke Menunggu pengadaan". Mengambil tiket tidak lagi ditahan approval atau stok.
+- Penolakan GA tidak lagi menutup tiket: tiket kembali ke IT untuk solusi lain.
+- Centang RAM di form lapor hanya permintaan pengecekan ke IT. Form lapor tidak lagi menampilkan jumlah stok.
+- Tes: `supabase/tests/reservasi_stok.sql` ditulis ulang untuk alur ini, `actions.test.ts` (+2).
+
+---
+
 ## [2026-12-24] — Backup database harian otomatis + alarm auto-close dan backup
 
 - `.github/workflows/db-backup.yml` (baru): `scripts/backup-db.sh` dijalankan tiap hari 02.00 WIB dengan `pg_dump` 17, hasilnya dienkripsi GPG AES-256 (repo publik) dan disimpan sebagai artifact 14 hari. Butuh secret `SUPABASE_DB_URL` dan `BACKUP_PASSPHRASE`. Setelah sukses mencatat heartbeat `db-backup`.

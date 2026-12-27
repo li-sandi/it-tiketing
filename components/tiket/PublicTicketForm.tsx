@@ -25,11 +25,6 @@ import ImageDropzone from "@/components/ui/ImageDropzone";
 import { isValidEmployeeId, normalizeEmployeeId } from "@/lib/karyawan";
 import { parseAturanKenaikan } from "@/lib/prioritas";
 import { saveRecentTicket } from "@/lib/recent-tickets";
-import {
-  formatProcurementEstimate,
-  resolveInitialTicketStockState,
-  type InventoryStockItem,
-} from "@/lib/stok";
 
 type Site = { id: string; nama: string; jumlah_user: number };
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -38,13 +33,11 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 export default function PublicTicketForm({
   categories,
   sites,
-  stocks = [],
   queueStatus = null,
   turnstileSiteKey = null,
 }: {
   categories: CategoryOption[];
   sites: Site[];
-  stocks?: InventoryStockItem[];
   queueStatus?: string | null;
   turnstileSiteKey?: string | null;
 }) {
@@ -61,9 +54,7 @@ export default function PublicTicketForm({
   const [nomorAset, setNomorAset] = useState("");
   const [penanganan, setPenanganan] = useState<"onsite" | "remote">("onsite");
   const [anydeskId, setAnydeskId] = useState("");
-  const [anydeskPassword, setAnydeskPassword] = useState("");
   const [uvId, setUvId] = useState("");
-  const [uvPassword, setUvPassword] = useState("");
   const [remoteFile, setRemoteFile] = useState<File | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [ramWarning, setRamWarning] = useState<{
@@ -95,9 +86,7 @@ export default function PublicTicketForm({
     setNomorAset("");
     setPenanganan("onsite");
     setAnydeskId("");
-    setAnydeskPassword("");
     setUvId("");
-    setUvPassword("");
     setRemoteFile(null);
     setFile(null);
     setRamWarning(null);
@@ -128,10 +117,6 @@ export default function PublicTicketForm({
     (category?.nama ?? "").startsWith("Internet lambat") ||
     (category?.nama ?? "").startsWith("Masalah VPN");
   const needsTaskCount = rule?.tipe === "jumlah_task";
-  const stocksByKode = Object.fromEntries(stocks.map((s) => [s.kode, s]));
-  const stockCheck = category?.stock_kode
-    ? resolveInitialTicketStockState(category.stock_kode, stocksByKode)
-    : null;
 
   const handleAssetDetected = useCallback(
     (info: { ramGb: number | null; assetName: string | null }) => {
@@ -242,11 +227,8 @@ export default function PublicTicketForm({
     formData.set("jumlahTask", jumlahTask);
     formData.set("nomorAset", nomorAset);
     formData.set("anydeskId", anydeskId);
-    // Password remote hanya dikirim kalau pelapor memang memilih remote.
     const isRemote = penanganan === "remote";
-    formData.set("anydeskPassword", isRemote ? anydeskPassword : "");
     formData.set("uvId", uvId);
-    formData.set("uvPassword", isRemote ? uvPassword : "");
     formData.set("rekomendasiUpgradeRam", String(requestUpgradeRam));
     if (file) formData.set("file", file);
     if (remoteFile && isRemote) formData.set("remoteFile", remoteFile);
@@ -404,9 +386,7 @@ export default function PublicTicketForm({
             defaultHandling(categories.find((c) => c.id === nextId)?.bisa_remote),
           );
           setAnydeskId("");
-          setAnydeskPassword("");
           setUvId("");
-          setUvPassword("");
           setRemoteFile(null);
         }}
       />
@@ -426,36 +406,11 @@ export default function PublicTicketForm({
         />
       )}
 
-      {category?.stock_kode && stockCheck && (
-        <div
-          className={`rounded-xl border p-3.5 text-sm ${
-            stockCheck.needsProcurement
-              ? "border-amber-300 bg-amber-50 text-amber-950"
-              : "border-emerald-300 bg-emerald-50 text-emerald-950"
-          }`}
-        >
-          {stockCheck.needsProcurement ? (
-            <>
-              <p className="font-semibold">
-                Stok {stockCheck.stockNama} sedang kosong (0 unit)
-              </p>
-              <p className="mt-0.5 text-xs">
-                Tiket tetap dicatat dan otomatis berstatus{" "}
-                <strong>Menunggu Pengadaan</strong> dengan estimasi{" "}
-                <strong>
-                  {formatProcurementEstimate(stockCheck.estimasiPengadaan) ??
-                    "bulan depan"}
-                </strong>{" "}
-                (menunggu pembelian GA/Admin bulan depan).
-              </p>
-            </>
-          ) : (
-            <p className="text-xs font-semibold">
-              Stok {stockCheck.stockNama} tersedia ({stockCheck.availableCount}{" "}
-              unit) - IT dapat segera menindaklanjuti setelah tiket masuk.
-            </p>
-          )}
-        </div>
+      {category?.stock_kode && (
+        <p className="rounded-xl border bg-[var(--surface-muted)] p-3.5 text-sm text-[var(--secondary)]">
+          Tim IT memeriksa dulu perangkatnya. Kalau memang perlu diganti atau
+          ditambah barang, IT yang mengurusnya.
+        </p>
       )}
 
       <div>
@@ -562,7 +517,7 @@ export default function PublicTicketForm({
               checked={requestUpgradeRam}
               onChange={(e) => setRequestUpgradeRam(e.target.checked)}
             />
-            Ajukan rekomendasi Upgrade RAM ke GA/Admin sekaligus
+            Minta tim IT mengecek apakah RAM perlu ditambah
           </label>
         </div>
       )}
@@ -598,14 +553,10 @@ export default function PublicTicketForm({
         hidden={!category || penanganan !== "remote"}
         assetNumber={nomorAset}
         anydeskId={anydeskId}
-        anydeskPassword={anydeskPassword}
         uvId={uvId}
-        uvPassword={uvPassword}
         remoteFile={remoteFile}
         onAnydeskIdChange={setAnydeskId}
-        onAnydeskPasswordChange={setAnydeskPassword}
         onUvIdChange={setUvId}
-        onUvPasswordChange={setUvPassword}
         onRemoteFileChange={setRemoteFile}
         onAssetDetected={handleAssetDetected}
       />

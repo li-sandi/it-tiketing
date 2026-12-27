@@ -8,15 +8,15 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 
 - **Pelaporan Publik & Terautentikasi (`/lapor`, `/tiket/baru`):**
   - Pemilihan kategori 2 langkah berbasis kelompok berdasarkan Daily Ticket Report Debito Jogja (`Network & VPN`, `Hardware & Periferal`, `Software & Aplikasi`, `Laptop Lifecycle & Performa`, `Akses & Keamanan`, serta `Internal IT` khusus IT/Admin).
-  - Pengecekan stok sparepart langsung pada kategori terkait (`RAM`, `Headset`, `Mouse`, `Kabel Power`, `Charger Laptop`): jika stok > 0 langsung masuk antrian tindakan; jika stok = 0 otomatis masuk status `menunggu_pengadaan` dengan estimasi pengadaan tanggal 1 bulan depan (WIB).
-  - Auto-select site tunggal (`Debito Jogja`), auto-fill ID AnyDesk & UltraViewer berdasarkan nomor aset, kolom password terenkripsi AES-256-GCM (sementara), serta input foto/screenshot layar AnyDesk/UltraViewer.
+  - Semua tiket diperiksa IT dulu; IT yang memutuskan butuh sparepart/aset (`RAM`, `Headset`, `Mouse`, `Kabel Power`, `Charger Laptop`): jika stok ada, 1 unit dipesan; jika kosong, status `menunggu_pengadaan` + persetujuan GA dengan estimasi tanggal 1 bulan depan (WIB).
+  - Auto-select site tunggal (`Debito Jogja`), auto-fill ID AnyDesk & UltraViewer berdasarkan nomor aset, serta input foto/screenshot layar AnyDesk/UltraViewer.
   - Deteksi perangkat RAM ≤4 GB dari inventaris aset dengan opsi rekomendasi Upgrade RAM.
   - Cek Mandiri (Wiki/SOP + opsional Gemini RAG) sebelum tiket dikirim.
 - **Antrian, SLA, Aging & Auto-Close (`/antrian`, `/tiket/[id]`):**
   - Perhitungan kenaikan prioritas P0 tervalidasi penuh di server & database (`>50%` user site untuk Internet lambat, `>5` user untuk VPN, `>10` task untuk aktivasi VPN).
   - SLA Respon & Resolusi otomatis, jeda timer otomatis saat status `menunggu_user` / `menunggu_pengadaan` / `dijadwalkan_kunjungan`, serta SLA P3 berbasis hari kerja WIB (melewati akhir pekan & hari libur).
   - Queue aging otomatis untuk tiket `baru` yang melewati SLA respon, auto-close sesuai target SLA resolusi per level prioritas, serta antrian `/antrian` Realtime (`Sisa SLA`, 1-klik *Ambil*, peringatan P0).
-  - Komentar dua arah (`Balasan Publik` vs `Catatan Internal IT`), dialog alasan status `menunggu_user` dengan pemulihan otomatis ke `diproses` saat pelapor membalas atau memperbarui password remote, serta pemilih Canned Response / Wiki SOP.
+  - Komentar dua arah (`Balasan Publik` vs `Catatan Internal IT`), dialog alasan status `menunggu_user` dengan pemulihan otomatis ke `diproses` saat pelapor membalas atau memperbarui ID remote, serta pemilih Canned Response / Wiki SOP.
   - Kontrol status ketersediaan IT manual (`free` / `off`) dan merge tiket serupa.
 - **Dashboard, Laporan Beban Kerja, Wiki & Panduan Publik (`/dashboard`, `/laporan`, `/wiki`, `/panduan`):**
   - Workload View per staf IT (urut abjad, tanpa peringkat), filter mingguan/bulanan/kuartalan, grafik SVG/CSS kepatuhan SLA & perbandingan periode sebelumnya, mode Cetak/PDF, export CSV aman dari formula injection, dan laporan mingguan otomatis Telegram.
@@ -34,7 +34,7 @@ Fokus operasional saat ini: **Debito Jogja** (400 user, 1 entitas site aktif).
 | `/` | Semua orang | Halaman awal layanan, pencarian cek status tiket (beserta riwayat lokal perangkat), & tautan melapor |
 | `/lapor` | Semua orang | Membuat tiket publik tanpa login (`ImageDropzone` paste/drag-drop) |
 | `/panduan` | Semua orang | Portal panduan mandiri & SOP publik terpublikasi (`!is_internal`) |
-| `/status/[token]` | Pemegang token tiket | Melihat status, riwayat & komentar dua arah, memperbarui password remote, jadwal kunjungan, & memberi rating |
+| `/status/[token]` | Pemegang token tiket | Melihat status, riwayat & komentar dua arah, memperbarui ID remote, jadwal kunjungan, & memberi rating |
 | `/login` | Semua orang | Login akun User, IT, GA, atau Admin |
 | `/dashboard` | User, IT, GA, Admin | Ringkasan operasional per peran & status IT manual |
 | `/profil` | Semua akun login | Kelola profil akun, ganti password, integrasi Telegram, & langganan Web Push browser (`/sw.js`) |
@@ -98,7 +98,7 @@ Ringkasan rilis terbaru (**2026-12-01 — Paket 1–4 & Audit UI/UX Corporate Se
 - Pembaruan antarmuka bergaya Corporate Service Desk di seluruh halaman & komponen dalam dengan navigasi Sidebar + Top Bar responsif (`AppShell`), dukungan mode terang/gelap terverifikasi kontras WCAG AA, dan portal beranda SLA.
 - Pembaruan kategori IT sesuai *Daily Ticket Report* Debito Jogja + relasi stok sparepart di Admin Kategori + import massal CSV aset (`/aset`) + seed 10 artikel Wiki/SOP (`0030`) + modul stok sparepart (`/stok`) auto-pengadaan bulan depan.
 - Konsolidasi site menjadi **Debito Jogja** (400 user), pengelompokan kategori 2 langkah, serta peningkatan halaman `/tiket`, `/antrian`, `/dashboard`, dan `/admin/*`.
-- Enkripsi AES-256-GCM untuk password AnyDesk/UV sementara, upload foto layar remote terisolasi (`foto_remote`), audit pembukaan kredensial, dan auto-purge saat tiket selesai.
+- Password AnyDesk/UV tidak disimpan (hanya ID), upload foto layar remote terisolasi (`foto_remote`), audit pembukaan kredensial, dan auto-purge saat tiket selesai.
 - Validasi eskalasi prioritas penuh di DB, SLA P3 hari kerja WIB, pause/resume SLA, queue aging, auto-close sesuai target SLA per level, dan rate limit darurat P0.
 - Penambahan modul Laporan Beban Kerja (`/laporan`), Wiki SOP & Cek Mandiri (`/wiki`), Merge Tiket, Inventaris Aset & Approval GA (`/aset`), serta dukungan Docker on-premise (`Dockerfile`, `docker-compose.onprem.yml`, skrip backup/restore).
 
